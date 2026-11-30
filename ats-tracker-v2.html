@@ -18445,6 +18445,21 @@ async function eliminarDocumentoExpediente(docId,colabId){
   }
 }
 
+async function _expDescargarArchivo(url,nombre){
+  try{
+    const res=await fetch(url);
+    if(!res.ok) throw new Error('No se pudo descargar el archivo');
+    const blob=await res.blob();
+    const objUrl=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=objUrl; a.download=nombre||'documento';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(objUrl),4000);
+  }catch(e){
+    showToast('Error al descargar: '+e.message,'err');
+  }
+}
+
 /* ── Acción rápida por icono (subir / resubir / eliminar un solo documento) ── */
 function abrirDocumentoIndividual(colabId,empId,catIndex){
   const c=(DB.colaboradores||[]).find(x=>x.id===colabId); if(!c)return;
@@ -18474,7 +18489,8 @@ function abrirDocumentoIndividual(colabId,empId,catIndex){
           </div>
         </div>
         <div style="display:flex;gap:8px;margin-bottom:16px">
-          <a class="btn btn-ghost btn-sm" href="${doc.url}" target="_blank" rel="noopener" style="flex:1;justify-content:center"><i class="fa fa-eye"></i> Ver / descargar</a>
+          <a class="btn btn-ghost btn-sm" href="${doc.url}" target="_blank" rel="noopener" style="flex:1;justify-content:center"><i class="fa fa-eye"></i> Ver</a>
+          <button class="btn btn-ghost btn-sm" onclick="_expDescargarArchivo('${doc.url}','${_esc(doc.nombre||'documento')}')" style="flex:1;justify-content:center"><i class="fa fa-download"></i> Descargar</button>
           <button class="btn btn-danger btn-sm" onclick="eliminarDocumentoExpedienteInd('${colabId}','${empId}',${catIndex})" style="flex:1;justify-content:center"><i class="fa fa-trash"></i> Eliminar</button>
         </div>
         <div class="sep" style="margin-top:0">Reemplazar archivo</div>

@@ -8415,13 +8415,14 @@ async function _comGenerarPDF(empId){
 
 let _hcaData=[];
 let _hcaProyectoActual=null; // null = viendo tarjetas de proyecto; string = viendo el listado de ese proyecto; '__sin_proyecto__' = resto
+let _hcaOrdenVista='original'; // 'original' | 'recientes' | 'alfabetico'
 function renderHeadcountAutorizado(){
   if(_hcaOpenEmpId){_hcaCargarYRenderizar(_hcaOpenEmpId);return;}
   _renderModuloDashboard('page-headcount-autorizado','headcountAutorizadoOpenEmpresa','headcount_autorizado');
 }
 async function headcountAutorizadoOpenEmpresa(empId){_hcaOpenEmpId=empId;_hcaProyectoActual=null;await _hcaCargarYRenderizar(empId);}
 function headcountAutorizadoBack(){_hcaOpenEmpId=null;_hcaProyectoActual=null;renderHeadcountAutorizado();}
-function hcaAbrirProyecto(proyecto){_hcaProyectoActual=proyecto;_hcaRender(_hcaOpenEmpId);}
+function hcaAbrirProyecto(proyecto){_hcaProyectoActual=proyecto;_hcaOrdenVista='original';_hcaRender(_hcaOpenEmpId);}
 function hcaVolverProyectos(){_hcaProyectoActual=null;_hcaRender(_hcaOpenEmpId);}
 
 async function _hcaCargarYRenderizar(empId){
@@ -8543,11 +8544,25 @@ function _hcaDatosFiltrados(){
   const q=_searchNorm((document.getElementById('hca-listado-q')?.value||'').trim());
   let datos=_hcaDatosProyecto();
   if(q) datos=datos.filter(r=>_searchNorm(r.puesto).includes(q)||_searchNorm(r.puesto_nomina).includes(q));
+  datos=[...datos];
+  if(_hcaOrdenVista==='recientes'){
+    datos.sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));
+  } else if(_hcaOrdenVista==='alfabetico'){
+    datos.sort((a,b)=>(a.puesto||'').localeCompare(b.puesto||'','es',{sensitivity:'base'}));
+  }
   return datos;
 }
 function hcaFiltrarListado(empId){
   const cont=document.getElementById('hca-listado-tabla'); if(!cont) return;
   cont.innerHTML=_hcaListadoTablaHTML(empId);
+}
+function hcaSetOrden(orden,empId){
+  _hcaOrdenVista=orden;
+  const btnRec=document.getElementById('hca-btn-recientes');
+  const btnAlfa=document.getElementById('hca-btn-alfa');
+  if(btnRec) btnRec.className=`btn btn-sm ${orden==='recientes'?'btn-primary':'btn-ghost'}`;
+  if(btnAlfa) btnAlfa.className=`btn btn-sm ${orden==='alfabetico'?'btn-primary':'btn-ghost'}`;
+  hcaFiltrarListado(empId);
 }
 function _hcaListadoTablaHTML(empId){
   const datosFiltrados=_hcaDatosFiltrados();
@@ -8584,8 +8599,10 @@ function _hcaRenderListado(empId){
       <button class="btn btn-ghost btn-sm" onclick="hcaAbrirImportModal('${empId}')"><i class="fa fa-upload"></i> Carga masiva</button>
       <button class="btn btn-primary btn-sm" onclick="hcaAbrirAltaModal('${empId}')"><i class="fa fa-plus"></i> Dar de alta plantilla</button>
     </div>
-    <div style="margin-bottom:14px">
+    <div style="margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <input type="text" id="hca-listado-q" placeholder="Buscar por puesto o puesto nómina..." oninput="hcaFiltrarListado('${empId}')" style="width:280px;max-width:100%;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+      <button id="hca-btn-recientes" class="btn btn-sm ${_hcaOrdenVista==='recientes'?'btn-primary':'btn-ghost'}" onclick="hcaSetOrden('recientes','${empId}')"><i class="fa fa-arrow-down"></i> Más recientes</button>
+      <button id="hca-btn-alfa" class="btn btn-sm ${_hcaOrdenVista==='alfabetico'?'btn-primary':'btn-ghost'}" onclick="hcaSetOrden('alfabetico','${empId}')"><i class="fa fa-arrow-down-a-z"></i> Orden alfabético</button>
     </div>
     <div class="table-wrap" id="hca-listado-tabla">${_hcaListadoTablaHTML(empId)}</div>
   </div>`;

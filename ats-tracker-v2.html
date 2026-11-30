@@ -7482,6 +7482,18 @@ async function _indToggleAccion(empId,colabId,accionId){
   }catch(e){ showToast('Error: '+e.message,'err'); }
 }
 
+async function _indSetFechaAccion(empId,colabId,accionId,fecha){
+  const existing=_indEstatusCache.find(e=>e.colaborador_id===colabId&&e.accion_id===accionId);
+  if(!existing) return;
+  const cambios={fecha_completado:fecha||null};
+  try{
+    const {error}=await sbClient.from('induccion_acciones_estatus').update(cambios).eq('id',existing.id);
+    if(error) throw error;
+    Object.assign(existing,cambios);
+    _indRenderControlPanel();
+  }catch(e){ showToast('Error: '+e.message,'err'); }
+}
+
 function _indControlFiltrar(q){
   _indControlQ=q;
   _indRenderControlPanel();
@@ -7544,8 +7556,8 @@ function _indRenderControlDetalle(panel,empId,colabId){
       </div>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:500">${_esc(a.nombre)}</div>
-        ${done&&est.fecha_completado?`<div style="font-size:11px;color:var(--text3)">Completado: ${fmt(est.fecha_completado)}</div>`:''}
       </div>
+      ${done?`<input type="date" value="${est.fecha_completado||''}" onclick="event.stopPropagation()" onchange="event.stopPropagation();_indSetFechaAccion('${empId}','${colabId}','${a.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)">`:''}
     </div>`;
   }).join('') : `<div style="text-align:center;padding:28px;color:var(--text3);font-size:13px">Esta empresa aún no tiene actividades de inducción definidas (ve a la pestaña "Acciones").</div>`;
   panel.innerHTML=`

@@ -22388,13 +22388,14 @@ function _pfRenderTabla(){
   });
   const s=window._pfSort||{field:null,dir:'asc'};
   if(s.field) perfiles=[...perfiles].sort((a,b)=>{
-    const va=s.field==='proyecto'?a.proyecto||'':s.field==='departamento'?a.departamento||'':a.updated_at||'';
-    const vb=s.field==='proyecto'?b.proyecto||'':s.field==='departamento'?b.departamento||'':b.updated_at||'';
+    const va=s.field==='proyecto'?a.proyecto||'':s.field==='departamento'?a.departamento||'':s.field==='nombre'?a.nombre_puesto||'':a.updated_at||'';
+    const vb=s.field==='proyecto'?b.proyecto||'':s.field==='departamento'?b.departamento||'':s.field==='nombre'?b.nombre_puesto||'':b.updated_at||'';
     const cmp=va.localeCompare(vb,'es',{sensitivity:'base'});
     return s.dir==='desc'?-cmp:cmp;
   });
   const sortBar=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
     <span style="font-size:12px;color:var(--text3);flex-shrink:0">Ordenar:</span>
+    <button class="btn btn-sm ${s.field==='nombre'?'btn-primary':'btn-ghost'}" onclick="_pfToggleSort('nombre')"><i class="fa fa-arrow-down-a-z"></i> Alfabético${s.field==='nombre'?` <i class="fa fa-arrow-${s.dir==='desc'?'down':'up'}"></i>`:''}</button>
     <button class="btn btn-sm ${s.field==='proyecto'?'btn-primary':'btn-ghost'}" onclick="_pfToggleSort('proyecto')">Proyecto${s.field==='proyecto'?` <i class="fa fa-arrow-${s.dir==='desc'?'down':'up'}"></i>`:''}</button>
     <button class="btn btn-sm ${s.field==='departamento'?'btn-primary':'btn-ghost'}" onclick="_pfToggleSort('departamento')">Departamento${s.field==='departamento'?` <i class="fa fa-arrow-${s.dir==='desc'?'down':'up'}"></i>`:''}</button>
     <button class="btn btn-sm ${s.field==='fecha'&&s.dir==='asc'?'btn-primary':'btn-ghost'}" onclick="_pfSetSort('fecha','asc')"><i class="fa fa-arrow-up"></i> Más antiguo</button>

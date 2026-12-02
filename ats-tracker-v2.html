@@ -7555,9 +7555,9 @@ function _indRenderControlDetalle(panel,empId,colabId){
         ${done?'<i class="fa fa-check" style="color:#fff;font-size:11px"></i>':''}
       </div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:500">${_esc(a.nombre)}</div>
+        <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(a.nombre)}</div>
       </div>
-      ${done?`<input type="date" value="${est.fecha_completado||''}" onclick="event.stopPropagation()" onchange="event.stopPropagation();_indSetFechaAccion('${empId}','${colabId}','${a.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)">`:''}
+      ${done?`<input type="date" value="${est.fecha_completado||''}" onclick="event.stopPropagation()" onchange="event.stopPropagation();_indSetFechaAccion('${empId}','${colabId}','${a.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);flex-shrink:0;max-width:150px">`:''}
     </div>`;
   }).join('') : `<div style="text-align:center;padding:28px;color:var(--text3);font-size:13px">Esta empresa aún no tiene actividades de inducción definidas (ve a la pestaña "Acciones").</div>`;
   panel.innerHTML=`

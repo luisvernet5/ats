@@ -25912,7 +25912,7 @@ async function n035ConfirmarGuardarExamen() {
   const btn = document.getElementById('n035-guardar-examen-btn');
   btn.disabled = true; btn.textContent = 'Guardando...';
   try{
-    const { error } = await sbClient.from('nom035_resultados').insert({
+    const nuevoResultado = {
       evaluacion_id: _n035EvaluacionAbierta,
       cuestionario: cuest,
       fecha_aplicacion: fecha,
@@ -25920,10 +25920,15 @@ async function n035ConfirmarGuardarExamen() {
       total_colaboradores: total,
       resumen,
       resultados: data,
-    });
+    };
+    const { error } = await sbClient.from('nom035_resultados').insert(nuevoResultado);
     if (error) throw error;
+    _n035ResultadosActuales = [..._n035ResultadosActuales.filter(r=>r.cuestionario!==cuest), nuevoResultado];
+    const _porEval = _n035ResultadosPorEvaluacion[_n035EvaluacionAbierta] || [];
+    _n035ResultadosPorEvaluacion[_n035EvaluacionAbierta] = [..._porEval.filter(r=>r.cuestionario!==cuest), nuevoResultado];
     closeModal('n035-modal-guardar-examen');
     showToast(`Cuestionario ${['I','II','III'][cuest-1]} guardado ✓`, 'ok');
+    n035RenderDetalleEvaluacion();
   }catch(e){
     showToast('Error al guardar: '+e.message, 'error');
   }finally{

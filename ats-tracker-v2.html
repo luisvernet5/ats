@@ -16573,6 +16573,7 @@ async function hcEliminarFila(proyId, empId, semana, anio){
     .eq('empresa_id',empId).eq('proyecto',proy).eq('semana',semana).eq('anio',anio);
   if(error){showToast('Error: '+error.message,'err');return;}
   tr.remove();
+  recalcHCTotals();
   showToast('Fila eliminada ✓');
 }
 

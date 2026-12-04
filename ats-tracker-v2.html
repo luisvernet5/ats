@@ -20363,10 +20363,10 @@ function switchConfigTab(tab){
             <input type="file" id="import-backup-input" accept=".json" style="display:none" onchange="importarRespaldo(this)">
           </div>
         </div>
-        <div class="card" style="padding:20px;margin-top:16px">
-          <div style="font-size:13px;font-weight:600;margin-bottom:12px">Historial de respaldos descargados</div>
-          <div id="respaldo-historial"><div style="color:var(--text3);font-size:13px"><i class="fa fa-spinner fa-spin"></i> Cargando...</div></div>
-        </div>
+      </div>
+      <div class="card" style="padding:20px;margin-top:16px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px">Historial de respaldos descargados</div>
+        <div id="respaldo-historial"><div style="color:var(--text3);font-size:13px"><i class="fa fa-spinner fa-spin"></i> Cargando...</div></div>
       </div>`;
     _renderRespaldoHistorial();
   }
@@ -20382,12 +20382,12 @@ async function _renderRespaldoHistorial(){
       el.innerHTML = '<div style="color:var(--text3);font-size:13px">Aún no se ha descargado ningún respaldo.</div>';
       return;
     }
-    el.innerHTML = `<div class="table-wrap"><table class="table">
-      <thead><tr><th>Fecha</th><th>Usuario</th><th>Detalle</th></tr></thead>
+    el.innerHTML = `<div class="table-wrap"><table class="table" style="table-layout:fixed;width:100%">
+      <thead><tr><th style="width:170px">Fecha</th><th style="width:160px">Usuario</th><th>Detalle</th></tr></thead>
       <tbody>${data.map(r=>`<tr>
         <td>${new Date(r.created_at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}</td>
         <td>${r.usuario_nombre||r.usuario_email||'—'}</td>
-        <td style="font-size:12px;color:var(--text3)">${r.detalle||''}</td>
+        <td style="font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${(r.detalle||'').replace(/"/g,'&quot;')}">${r.detalle||''}</td>
       </tr>`).join('')}</tbody>
     </table></div>`;
   }catch(e){

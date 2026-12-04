@@ -20144,7 +20144,8 @@ async function exportarRespaldo(){
     a.download = `respaldo_ats_${today()}.json`;
     a.click();
     showToast(`Respaldo descargado ✓ (${counts})`);
-    logActivity('Descargar respaldo', 'sistema', null, `Respaldo manual descargado (${counts})`);
+    await logActivity('Descargar respaldo', 'sistema', null, `Respaldo manual descargado (${counts})`);
+    if(document.getElementById('respaldo-historial')) _renderRespaldoHistorial();
   } catch(e){
     showToast('Error: '+e.message,'err');
   }
@@ -20362,7 +20363,35 @@ function switchConfigTab(tab){
             <input type="file" id="import-backup-input" accept=".json" style="display:none" onchange="importarRespaldo(this)">
           </div>
         </div>
+        <div class="card" style="padding:20px;margin-top:16px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px">Historial de respaldos descargados</div>
+          <div id="respaldo-historial"><div style="color:var(--text3);font-size:13px"><i class="fa fa-spinner fa-spin"></i> Cargando...</div></div>
+        </div>
       </div>`;
+    _renderRespaldoHistorial();
+  }
+}
+
+async function _renderRespaldoHistorial(){
+  const el = document.getElementById('respaldo-historial');
+  if(!el) return;
+  try{
+    const {data,error} = await sbClient.from('activity_log').select('*').eq('accion','Descargar respaldo').order('created_at',{ascending:false}).limit(15);
+    if(error) throw error;
+    if(!data || !data.length){
+      el.innerHTML = '<div style="color:var(--text3);font-size:13px">Aún no se ha descargado ningún respaldo.</div>';
+      return;
+    }
+    el.innerHTML = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Detalle</th></tr></thead>
+      <tbody>${data.map(r=>`<tr>
+        <td>${new Date(r.created_at).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}</td>
+        <td>${r.usuario_nombre||r.usuario_email||'—'}</td>
+        <td style="font-size:12px;color:var(--text3)">${r.detalle||''}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }catch(e){
+    el.innerHTML = `<div style="color:var(--red);font-size:13px">Error al cargar historial: ${e.message}</div>`;
   }
 }
 

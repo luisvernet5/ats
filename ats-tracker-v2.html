@@ -749,6 +749,14 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
     </div>
   </div>
 
+  <div id="respaldo-reminder-banner" style="display:none;align-items:center;justify-content:space-between;gap:10px;background:#fff3cd;color:#664d03;border-bottom:1px solid #ffe69c;padding:10px 20px;font-size:13px">
+    <span><i class="fa fa-exclamation-triangle"></i> <span id="respaldo-reminder-text"></span></span>
+    <span style="display:flex;gap:8px;flex-shrink:0">
+      <button style="background:#664d03;color:#fff;border:none;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px" onclick="exportarRespaldo()">Descargar respaldo</button>
+      <button style="background:none;border:none;color:#664d03;cursor:pointer;font-size:14px" onclick="_dismissRespaldoReminder()" title="Recordar más tarde"><i class="fa fa-times"></i></button>
+    </span>
+  </div>
+
   <!-- DASHBOARD -->
   <div class="page active" id="page-dashboard">
     <div class="g4" id="dash-kpis"></div>
@@ -2750,6 +2758,7 @@ async function initSession() {
   await _loadPermisosMap();
   adaptUIToRole();
   initSidebarState();
+  _checkRespaldoReminder();
   document.body.style.visibility = 'visible';
   if(currentUserData?.rol === 'facturacion') { showPage('garantias'); return; }
   const lastPage = sessionStorage.getItem('lastPage');
@@ -20135,9 +20144,37 @@ async function exportarRespaldo(){
     a.download = `respaldo_ats_${today()}.json`;
     a.click();
     showToast(`Respaldo descargado ✓ (${counts})`);
+    logActivity('Descargar respaldo', 'sistema', null, `Respaldo manual descargado (${counts})`);
   } catch(e){
     showToast('Error: '+e.message,'err');
   }
+}
+
+async function _checkRespaldoReminder(){
+  if(SANDBOX_MODE || currentUserData?.rol!=='admin') return;
+  try{
+    const snoozeUntil = localStorage.getItem('respaldo_reminder_snooze');
+    if(snoozeUntil && Date.now() < Number(snoozeUntil)) return;
+    const {data,error} = await sbClient.from('activity_log').select('created_at').eq('accion','Descargar respaldo').order('created_at',{ascending:false}).limit(1);
+    if(error) throw error;
+    const ultimo = data?.[0]?.created_at ? new Date(data[0].created_at) : null;
+    const diasLimite = 7;
+    const diasDesde = ultimo ? (Date.now()-ultimo.getTime())/86400000 : Infinity;
+    if(diasDesde < diasLimite) return;
+    const banner = document.getElementById('respaldo-reminder-banner');
+    const text = document.getElementById('respaldo-reminder-text');
+    if(!banner||!text) return;
+    text.textContent = ultimo
+      ? `No has descargado un respaldo manual desde hace ${Math.floor(diasDesde)} días. Se recomienda descargar uno periódicamente.`
+      : 'Nunca has descargado un respaldo manual de la información. Se recomienda descargar uno periódicamente.';
+    banner.style.display = 'flex';
+  }catch(e){ console.warn('Respaldo reminder error:', e.message); }
+}
+
+function _dismissRespaldoReminder(){
+  localStorage.setItem('respaldo_reminder_snooze', String(Date.now()+3*86400000));
+  const banner = document.getElementById('respaldo-reminder-banner');
+  if(banner) banner.style.display='none';
 }
 
 async function importarRespaldo(input){

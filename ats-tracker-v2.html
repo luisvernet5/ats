@@ -13782,7 +13782,7 @@ async function eliminarCandidatoPermanente(candId){
   await logActivity('Eliminar candidato','candidatos',candId,_detalle,null,null);
   await deleteRecord('candidatos',candId);
   DB.candidatos=DB.candidatos.filter(x=>x.id!==candId);
-  _filtrarDescartados();
+  recargarVistaActiva();
   showToast('Candidato eliminado permanentemente');
 }
 

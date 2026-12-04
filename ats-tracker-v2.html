@@ -2886,6 +2886,7 @@ function adaptUIToRole() {
     };
     _addAdminNav('nav-evaluaciones-eliminadas', 'Evaluaciones eliminadas', 'fa-clipboard-check', 'evaluaciones-eliminadas');
     _addAdminNav('nav-perfiles-eliminados',     'Perfiles eliminados',      'fa-id-card',         'perfiles-eliminados');
+    _addAdminNav('nav-colaboradores-eliminados','Empleados eliminados',     'fa-user-slash',      'colaboradores-eliminados');
   }
   if(currentUser?.email==='lukaarrever@gmail.com') {
     if(!document.getElementById('nav-garantias')) {
@@ -3970,7 +3971,7 @@ async function doLogout() {
   DB.perfilesPuesto=[]; DB.perfilesEliminados=[];
   DB._candidatosFull=false; DB._vacantesFull=false;
   DB._evaluacionesFull=false; DB._perfilesFull=false;
-  DB.colaboradores=[]; _persLoaded=false; _persOpenEmpId=null; _persQ='';
+  DB.colaboradores=[]; DB.colaboradoresEliminados=[]; _persLoaded=false; _persOpenEmpId=null; _persQ='';
   _expOpenEmpId=null; _expQ='';
   document.getElementById('auth-screen').style.display = 'flex';
   const loginBtn = document.getElementById('login-btn');
@@ -4169,6 +4170,7 @@ const DB={
   contratos:[],
   personal:[],
   colaboradores:[],
+  colaboradoresEliminados:[],
   evaluaciones:[],
   evaluacionesEliminadas:[],
   evaluacionesEnviadas:[],
@@ -4224,6 +4226,7 @@ const PERMISOS_SECCIONES=[
   {key:'vacantes-eliminadas',    label:'Vacantes eliminadas',     grupo:'Gestión',    icon:'fa-briefcase'},
   {key:'perfiles-eliminados',    label:'Perfiles eliminados',     grupo:'Gestión',    icon:'fa-id-card'},
   {key:'evaluaciones-eliminadas',label:'Evaluaciones eliminadas', grupo:'Gestión',    icon:'fa-clipboard-list'},
+  {key:'colaboradores-eliminados',label:'Empleados eliminados',   grupo:'Gestión',    icon:'fa-user-slash'},
   {key:'config',                 label:'Configuración',           grupo:'Sistema',    icon:'fa-cog'},
 ];
 // Agrupación y orden canónicos del menú lateral — usados tanto para reorganizar
@@ -4236,7 +4239,7 @@ const SIDEBAR_NAV_GRUPOS=[
   {titulo:'Gestión de Personal', ids:['nav-personal','nav-expedientes','nav-contratos','nav-capacitacion','nav-induccion','nav-disciplina','nav-comisiones','nav-headcount-autorizado','nav-nom035','nav-procedimientos']},
   {titulo:'Estudios y Garantías', ids:['nav-ese','nav-garantias']},
   {titulo:'Análisis y Reportes', ids:['nav-kpis','nav-headcount','nav-contratados','nav-tiempos','nav-ranking','nav-desercion']},
-  {titulo:'Papelera', ids:['nav-vacantes-eliminadas','nav-evaluaciones-eliminadas','nav-perfiles-eliminados']},
+  {titulo:'Papelera', ids:['nav-vacantes-eliminadas','nav-evaluaciones-eliminadas','nav-perfiles-eliminados','nav-colaboradores-eliminados']},
   {titulo:'Sistema', ids:['nav-activity-log','nav-config']},
 ];
 let _permisosMap={}; // userId → Set<sectionKey>
@@ -4564,6 +4567,7 @@ async function renderPage(p){
   if(p==='perfiles-eliminados'){await _ensurePerfilesPuesto();renderPerfilesEliminados();return;}
   // if(p==='basedatos')renderBaseDatos(); // desactivado temporalmente
   if(p==='personal'){renderPersonal();return;}
+  if(p==='colaboradores-eliminados'){renderColaboradoresEliminados();return;}
   if(p==='expedientes'){renderExpedientes();return;}
   if(p==='contratos'){renderContratos();return;}
   if(p==='capacitacion'){renderCapacitacion();return;}
@@ -4636,7 +4640,8 @@ async function contratosOpenEmpresa(empId){
     try{
       const {data,error}=await sbClient.from('colaboradores').select('*');
       if(error) throw new Error(error.message);
-      DB.colaboradores=data||[];
+      DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       _persLoaded=true;
     }catch(e){ console.warn('[Contratos] Error al cargar colaboradores:',e.message); }
   }
@@ -6005,7 +6010,8 @@ async function capacitacionOpenEmpresa(empId){
     try{
       const {data,error}=await sbClient.from('colaboradores').select('*');
       if(error) throw new Error(error.message);
-      DB.colaboradores=data||[];
+      DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       _persLoaded=true;
     }catch(e){ console.warn('[Capacitación] Error al cargar colaboradores:',e.message); }
   }
@@ -7337,7 +7343,8 @@ async function _indCargarAcciones(empId){
     if(!_persLoaded){
       const {data,error}=await sbClient.from('colaboradores').select('*');
       if(error) throw error;
-      DB.colaboradores=data||[];
+      DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       _persLoaded=true;
     }
   }catch(e){ console.warn('[Inducción] Error al cargar colaboradores:',e.message); }
@@ -7827,7 +7834,8 @@ async function disciplinaOpenEmpresa(empId){
     try{
       const {data,error}=await sbClient.from('colaboradores').select('*');
       if(error) throw error;
-      DB.colaboradores=data||[];
+      DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       _persLoaded=true;
     }catch(e){ console.warn('[Disciplina] Error al cargar colaboradores:',e.message); }
   }
@@ -17774,7 +17782,8 @@ async function renderPersonal(){
       try{
         const {data,error}=await sbClient.from('colaboradores').select('*');
         if(error) throw new Error(error.message);
-        DB.colaboradores=data||[];
+        DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       }catch(e){
         page.innerHTML=`<div style="padding:40px;text-align:center;color:var(--red)"><i class="fa fa-exclamation-triangle"></i> Error al cargar: ${e.message}</div>`;
         return;
@@ -18132,7 +18141,8 @@ async function renderExpedientes(){
       try{
         const {data,error}=await sbClient.from('colaboradores').select('*');
         if(error) throw new Error(error.message);
-        DB.colaboradores=data||[];
+        DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+      DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
       }catch(e){
         page.innerHTML=`<div style="padding:40px;text-align:center;color:var(--red)"><i class="fa fa-exclamation-triangle"></i> Error al cargar: ${e.message}</div>`;
         return;
@@ -18915,18 +18925,96 @@ async function guardarColaborador(){
 }
 
 async function eliminarColaborador(id,empId){
-  if(!confirm('¿Eliminar este colaborador?'))return;
+  if(!confirm('¿Eliminar este colaborador? Podrás reactivarlo desde "Empleados eliminados".'))return;
   const col=(DB.colaboradores||[]).find(c=>c.id===id);
   const emp=DB.empresas.find(e=>e.id===empId)||{};
+  const fecha_eliminacion=new Date().toISOString();
+  try{
+    if(!SANDBOX_MODE){
+      const {error}=await sbClient.from('colaboradores').update({eliminado:true,fecha_eliminacion}).eq('id',id);
+      if(error)throw new Error(error.message);
+    }
+    DB.colaboradores=(DB.colaboradores||[]).filter(c=>c.id!==id);
+    DB.colaboradoresEliminados=[...(DB.colaboradoresEliminados||[]),{...col,eliminado:true,fecha_eliminacion}];
+    showToast('Colaborador eliminado ✓');
+    await logActivity('Eliminar colaborador','colaboradores',id,`${col?.nombre||id} — ${emp.nombre||empId}`);
+    _persRenderDetalle(empId);
+  }catch(e){
+    showToast('Error: '+e.message,'err');
+  }
+}
+
+async function renderColaboradoresEliminados(){
+  const page=document.getElementById('page-colaboradores-eliminados');
+  if(!page) return;
+  if(!_persLoaded){
+    page.innerHTML='<div style="padding:60px;text-align:center;color:var(--text3)"><i class="fa fa-spinner fa-spin" style="font-size:22px;margin-bottom:12px;display:block"></i>Cargando...</div>';
+    if(!SANDBOX_MODE){
+      try{
+        const {data,error}=await sbClient.from('colaboradores').select('*');
+        if(error) throw new Error(error.message);
+        DB.colaboradores=(data||[]).filter(c=>!c.eliminado);
+        DB.colaboradoresEliminados=(data||[]).filter(c=>c.eliminado);
+      }catch(e){
+        page.innerHTML=`<div style="padding:40px;text-align:center;color:var(--red)"><i class="fa fa-exclamation-triangle"></i> Error al cargar: ${e.message}</div>`;
+        return;
+      }
+    }
+    _persLoaded=true;
+  }
+  const lista=DB.colaboradoresEliminados||[];
+  page.innerHTML=`<div>
+    ${!lista.length?'<div style="color:var(--text3);font-size:13px">No hay empleados eliminados.</div>':
+    `<div class="table-wrap"><table class="table">
+      <thead><tr><th>#</th><th>Nombre</th><th>Empresa</th><th>Puesto</th><th>Departamento</th><th>Fecha eliminación</th><th></th></tr></thead>
+      <tbody>${lista.map((c,i)=>{
+        const emp=DB.empresas.find(x=>x.id===c.empresa_id)||{};
+        const fecha=c.fecha_eliminacion?new Date(c.fecha_eliminacion).toLocaleDateString('es-MX'):'—';
+        return`<tr>
+          <td style="font-size:12px;color:var(--text3)">${i+1}</td>
+          <td><strong>${_esc(c.nombre||'—')}</strong></td>
+          <td style="font-size:12px">${_esc(emp.nombre||'—')}</td>
+          <td style="font-size:12px">${_esc(c.puesto||'—')}</td>
+          <td style="font-size:12px;color:var(--text3)">${_esc(c.departamento||'—')}</td>
+          <td style="font-size:12px;color:var(--text3)">${fecha}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-green btn-sm" onclick="restaurarColaborador('${c.id}')"><i class="fa fa-undo"></i> Reactivar</button>
+            <button class="btn btn-danger btn-sm" onclick="borrarColaboradorPermanente('${c.id}')"><i class="fa fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`}
+  </div>`;
+}
+async function restaurarColaborador(id){
+  if(!confirm('¿Reactivar este empleado?'))return;
+  const c=(DB.colaboradoresEliminados||[]).find(x=>x.id===id);
+  if(!c) return;
+  try{
+    if(!SANDBOX_MODE){
+      const {error}=await sbClient.from('colaboradores').update({eliminado:false,fecha_eliminacion:null}).eq('id',id);
+      if(error)throw new Error(error.message);
+    }
+    DB.colaboradoresEliminados=DB.colaboradoresEliminados.filter(x=>x.id!==id);
+    DB.colaboradores=[...(DB.colaboradores||[]),{...c,eliminado:false,fecha_eliminacion:null}];
+    const emp=DB.empresas.find(e=>e.id===c.empresa_id)||{};
+    await logActivity('Reactivar colaborador','colaboradores',id,`${c.nombre||id} — ${emp.nombre||c.empresa_id}`);
+    showToast('Empleado reactivado ✓');
+    renderColaboradoresEliminados();
+  }catch(e){
+    showToast('Error: '+e.message,'err');
+  }
+}
+async function borrarColaboradorPermanente(id){
+  if(!confirm('¿Eliminar permanentemente? Esta acción no se puede deshacer.'))return;
   try{
     if(!SANDBOX_MODE){
       const {error}=await sbClient.from('colaboradores').delete().eq('id',id);
       if(error)throw new Error(error.message);
     }
-    DB.colaboradores=(DB.colaboradores||[]).filter(c=>c.id!==id);
-    showToast('Colaborador eliminado ✓');
-    await logActivity('Eliminar colaborador','colaboradores',id,`${col?.nombre||id} — ${emp.nombre||empId}`);
-    _persRenderDetalle(empId);
+    DB.colaboradoresEliminados=(DB.colaboradoresEliminados||[]).filter(x=>x.id!==id);
+    showToast('Eliminado permanentemente ✓');
+    renderColaboradoresEliminados();
   }catch(e){
     showToast('Error: '+e.message,'err');
   }

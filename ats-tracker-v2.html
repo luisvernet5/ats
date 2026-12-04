@@ -733,6 +733,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
     <div class="nav-item" onclick="showPage('contratados')" id="nav-contratados" data-tooltip="Contratados"><i class="fa fa-user-check"></i><span class="nav-item-text"> Contratados</span></div>
     <div class="nav-section">Config</div>
     <div class="nav-item" onclick="showPage('config')" id="nav-config" data-tooltip="Configuración"><i class="fa fa-cog"></i><span class="nav-item-text"> Configuración</span></div>
+    <div class="nav-item" onclick="showPage('ayuda')" id="nav-ayuda" data-tooltip="Centro de ayuda"><i class="fa fa-circle-question"></i><span class="nav-item-text"> Centro de ayuda</span></div>
   </nav>
 </aside>
 
@@ -742,6 +743,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
     <button class="mob-menu-btn" onclick="toggleMobileMenu()" style="display:none;background:var(--accent);color:#fff;border:none;border-radius:6px;width:34px;height:34px;font-size:17px;cursor:pointer;flex-shrink:0">☰</button>
     <button id="btn-page-back" class="btn btn-ghost btn-sm" onclick="_volverPaginaAnterior()" title="Regresar" style="display:none;flex-shrink:0"><i class="fa fa-arrow-left"></i></button>
     <div class="topbar-title" id="page-title">Dashboard</div>
+    <button id="btn-page-ayuda" class="btn btn-ghost btn-sm" onclick="_abrirAyudaContextual()" title="Ayuda de esta pantalla" style="display:none;flex-shrink:0;border-radius:50%;width:28px;height:28px;padding:0;justify-content:center"><i class="fa fa-circle-question"></i></button>
     <div class="topbar-actions">
       <div id="mode-badge" style="font-size:11px;padding:3px 8px;border-radius:5px;font-weight:500"></div>
       <button id="btn-topbar-exportar" class="btn btn-ghost" onclick="exportarCSV()"><i class="fa fa-file-excel"></i> Exportar Excel</button>
@@ -1062,6 +1064,9 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
       </div>
     </div>
   </div>
+
+  <!-- AYUDA -->
+  <div class="page" id="page-ayuda"></div>
 </div>
   <div id="app-footer">ATS Tracker Copyright © 2026 - Todos los derechos reservados · <a href="https://web.atstracker.com.mx/aviso-de-privacidad" target="_blank" rel="noopener" style="color:#1DA1E2;text-decoration:none">Aviso de privacidad</a></div>
 </main>
@@ -4261,6 +4266,77 @@ const SIDEBAR_NAV_GRUPOS=[
   {titulo:'Papelera', ids:['nav-vacantes-eliminadas','nav-evaluaciones-eliminadas','nav-perfiles-eliminados','nav-colaboradores-eliminados']},
   {titulo:'Sistema', ids:['nav-activity-log','nav-config']},
 ];
+const AYUDA_ARTICULOS={
+  dashboard:{titulo:'Dashboard',texto:`<p>Vista general del proceso de reclutamiento: vacantes activas, empresas con proceso activo, contratados del año y días promedio de cobertura.</p>
+    <p>Las tarjetas de "Empresas cliente" muestran un resumen rápido por empresa (abiertas / total / contratados) — haz clic en una para entrar a su detalle.</p>
+    <p>La gráfica de "Candidatos por etapa" y "Motivos de deserción" reflejan el año en curso; usa los filtros de año si los ves disponibles en otras pantallas de análisis.</p>`},
+  empresas:{titulo:'Empresas cliente',texto:`<p>Aquí se dan de alta las empresas para las que reclutas. Cada empresa puede tener su propio proceso (etapas), logo, color, RFC (para formatos DC-1/DC-2/DC-3) y categorías de expediente personalizadas.</p>
+    <p>Al entrar al detalle de una empresa puedes ver sus vacantes, candidatos y métricas propias.</p>
+    <p>Las etapas del proceso de reclutamiento de cada empresa se configuran en <b>Configuración → Configuración de etapas por empresa</b>.</p>`},
+  reclutadores:{titulo:'Reclutadores',texto:`<p>Administra el equipo de reclutamiento: nombre, correo y si está activo o no.</p>
+    <p>Un reclutador inactivo deja de aparecer como opción al asignar nuevas vacantes, pero conserva su historial para reportes.</p>
+    <p>Cada reclutador, al iniciar sesión con el rol "reclutador", solo ve las vacantes y candidatos que tiene asignados.</p>`},
+  vacantes:{titulo:'Vacantes',texto:`<p>Tabla de todas las vacantes abiertas, cerradas y canceladas. Usa los filtros de empresa, reclutador y estado para acotar la vista.</p>
+    <p>El indicador de <b>SLA</b> muestra cuántos días lleva abierta la vacante contra el límite acordado — se pone en amarillo/rojo cuando está por vencer o ya se pasó.</p>
+    <p>Desde "Nueva vacante" defines empresa, puesto, salario, SLA y si aplica garantía (para el módulo de Garantías).</p>
+    <p>Puedes hacer <b>Carga masiva</b> de vacantes desde Excel con el botón de la barra superior.</p>`},
+  'vacantes-eliminadas':{titulo:'Vacantes eliminadas',texto:`<p>Papelera de vacantes: aquí aparecen las que se eliminaron desde el módulo de Vacantes.</p>
+    <p>Puedes reactivarlas (vuelven a su empresa y estado anterior) o borrarlas de forma permanente.</p>`},
+  candidatos:{titulo:'Candidatos',texto:`<p>Base de todos los candidatos registrados, con su etapa actual dentro del proceso de la vacante a la que están asignados.</p>
+    <p>Desde la ficha de un candidato puedes generar la <b>liga pública de solicitud de empleo</b> (la contesta el candidato sin necesidad de cuenta ni contraseña) y adjuntar documentos como el CV.</p>
+    <p>Si un candidato se descarta, pasa al módulo de <b>Candidatos descartados</b> en vez de desaparecer.</p>`},
+  'candidatos-descartados':{titulo:'Candidatos descartados',texto:`<p>Candidatos que salieron del proceso (rechazados, declinaron, no se presentaron, etc.), con su motivo de descarte.</p>
+    <p>Desde aquí también puedes eliminarlos de forma permanente si ya no se necesitan.</p>`},
+  pipeline:{titulo:'Pipeline',texto:`<p>Vista tipo kanban de los candidatos agrupados por etapa (Recibido, Entrevista, Validación, Contratación, etc.) para una o varias vacantes.</p>
+    <p>Arrastra o usa los botones para mover a un candidato de etapa; el cambio se refleja también en el Dashboard y en los reportes de tiempos.</p>`},
+  documentacion:{titulo:'Documentación',texto:`<p>Repositorio de plantillas de documentos y de los documentos que cada candidato va entregando durante su proceso (CV, solicitud, resultados psicométricos, etc.).</p>
+    <p>No debe confundirse con <b>Expedientes</b>, que es la documentación del colaborador ya contratado.</p>`},
+  perfiles:{titulo:'Perfiles de Puesto',texto:`<p>Catálogo de descripciones de puesto por empresa: funciones, requisitos, competencias.</p>
+    <p>Puedes ordenar la lista por Proyecto, Departamento, fecha o alfabéticamente con los botones de la parte superior.</p>
+    <p>Los perfiles eliminados van a la papelera correspondiente (<b>Perfiles eliminados</b>), no se borran de inmediato.</p>`},
+  'perfiles-eliminados':{titulo:'Perfiles eliminados',texto:`<p>Papelera de perfiles de puesto — reactívalos o bórralos en definitiva desde aquí.</p>`},
+  evaluaciones:{titulo:'Librería de Evaluaciones',texto:`<p>Catálogo de cuestionarios/evaluaciones reutilizables (psicométricos, de desempeño, etc.) que luego se asignan en <b>Procesos de Evaluación</b>.</p>`},
+  'evaluaciones-eliminadas':{titulo:'Evaluaciones eliminadas',texto:`<p>Papelera de evaluaciones — reactívalas o bórralas en definitiva desde aquí.</p>`},
+  'procesos-eval':{titulo:'Procesos de Evaluación',texto:`<p>Aquí asignas una o varias evaluaciones de la librería a una persona o grupo y das seguimiento a si ya la contestaron.</p>
+    <p>El envío genera una liga pública (sin login) para que la persona conteste directamente.</p>`},
+  procedimientos:{titulo:'Procedimientos',texto:`<p>Biblioteca de procedimientos/políticas de la empresa, ya sea redactados en el sistema o subidos como archivo (PDF/Word).</p>
+    <p>Se pueden previsualizar directamente en una ventana dentro de la app, sin descargarlos.</p>`},
+  kpis:{titulo:'KPIs',texto:`<p>Indicadores clave de reclutamiento que se capturan manualmente o se calculan a partir de vacantes/candidatos, para seguimiento periódico.</p>`},
+  personal:{titulo:'Administrador de Personal',texto:`<p>Ficha maestra de cada colaborador ya contratado: datos personales, bancarios, de emergencia, puesto y departamento.</p>
+    <p>Desde aquí se accede también a Contratos, Capacitación, Inducción, Disciplina y Expedientes de ese colaborador.</p>
+    <p>Un colaborador eliminado va a la papelera <b>Empleados eliminados</b> y puede reactivarse después.</p>`},
+  'colaboradores-eliminados':{titulo:'Empleados eliminados',texto:`<p>Papelera de colaboradores — reactívalos o bórralos en definitiva desde aquí.</p>`},
+  expedientes:{titulo:'Expedientes',texto:`<p>Control documental de cada colaborador: qué documentos de su expediente (INE, CURP, RFC, comprobante de domicilio, etc.) ya se subieron y cuáles faltan, con un % de avance.</p>
+    <p>El botón "Ver" abre una ventana de previsualización dentro de la app; "Descargar" guarda el archivo en tu equipo.</p>
+    <p>Las categorías de expediente pueden variar por empresa (se configuran al editar la empresa).</p>`},
+  contratos:{titulo:'Contratos',texto:`<p>Registro de los contratos de cada colaborador por empresa, con fecha de inicio y vencimiento.</p>
+    <p>La vista "Control de contratos" filtra los que están por vencer o ya vencidos; estos también generan una alerta en la campana de notificaciones.</p>
+    <p>Puedes generar el PDF del contrato desde una plantilla de Word configurada por empresa.</p>`},
+  capacitacion:{titulo:'Capacitación',texto:`<p>Administra cursos, asistencias y la "matriz de capacitación" — qué curso le toca a cada colaborador y cada cuándo (periodicidad).</p>
+    <p>La vista "Vencer" muestra quién tiene una capacitación atrasada o próxima; también aparece en la campana de notificaciones.</p>
+    <p>Desde aquí se generan los formatos oficiales DC-2 (plan) y DC-3 (constancia) de STPS.</p>`},
+  induccion:{titulo:'Inducción',texto:`<p>Checklist de actividades de inducción para un colaborador nuevo, con fecha en que se completó cada actividad.</p>
+    <p>Puedes subir documentos de inducción (manuales, presentaciones) que se previsualizan dentro de la app.</p>`},
+  disciplina:{titulo:'Disciplina',texto:`<p>Registro de actas administrativas por colaborador (faltas, llamadas de atención) con el conteo de actas levantadas en el año.</p>`},
+  comisiones:{titulo:'Comisiones',texto:`<p>Genera y administra la documentación de las comisiones mixtas obligatorias (seguridad e higiene, capacitación, etc.) por empresa: integrantes, vigencia y actas.</p>`},
+  'headcount-autorizado':{titulo:'Headcount Autorizado',texto:`<p>Plantilla autorizada por proyecto/departamento dentro de cada empresa, para comparar contra el headcount real semanal.</p>`},
+  nom035:{titulo:'NOM 035',texto:`<p>Administra las evaluaciones NOM-035-STPS-2018: qué cuestionarios se aplicaron, a quién, y genera el reporte de resultados y la política requerida por la norma.</p>`},
+  ese:{titulo:'ESE',texto:`<p>Estudios socioeconómicos de candidatos — captura y consulta de resultados por candidato.</p>`},
+  garantias:{titulo:'Garantías',texto:`<p>Da seguimiento a las vacantes que incluyen periodo de garantía: fecha de inicio, días pactados, vigente/vencida, anticipo y finiquito pagados, y reincidencias si hubo reemplazo del candidato.</p>
+    <p>Las garantías próximas a vencer o ya vencidas también aparecen en la campana de notificaciones.</p>`},
+  headcount:{titulo:'Headcount Semanal',texto:`<p>Captura semanal de personal real por proyecto, comparado contra el headcount autorizado.</p>`},
+  contratados:{titulo:'Contratados',texto:`<p>Listado de todos los candidatos que llegaron a la etapa de contratación, con fecha y vacante.</p>`},
+  tiempos:{titulo:'Análisis de tiempos',texto:`<p>Mide cuánto tarda el proceso de cada vacante: días totales, días de validación del cliente y días internos netos.</p>
+    <p>Se puede ver por Resumen, Gráficas, lista de Vacantes abiertas o agrupado Por empresa/proyecto/departamento, filtrando por año y mes.</p>
+    <p>"Ver cálculo" explica exactamente cómo se obtiene cada número, por si necesitas auditarlo.</p>`},
+  ranking:{titulo:'Ranking reclutadores',texto:`<p>Compara a los reclutadores por número de vacantes cubiertas, tiempos promedio y otros indicadores de desempeño.</p>`},
+  desercion:{titulo:'Deserción',texto:`<p>Análisis de bajas/deserciones: motivos más comunes y en qué etapa o momento ocurren con más frecuencia.</p>`},
+  'activity-log':{titulo:'Log de actividad',texto:`<p>Bitácora de quién hizo qué y cuándo dentro del sistema (altas, cambios, bajas). Útil para auditar un cambio puntual o resolver dudas de "quién capturó esto".</p>
+    <p>Haz clic en un registro para ir directo a la pantalla donde vive ese elemento.</p>`},
+  config:{titulo:'Configuración',texto:`<p>Administración general: usuarios y sus permisos por sección, reclutadores, etapas por empresa, modo de datos (Producción/Sandbox), coordinadores y respaldo de información.</p>
+    <p>En la pestaña <b>Respaldo</b> puedes descargar manualmente toda la base en un archivo JSON y ver el historial de los últimos respaldos descargados. El sistema te avisa con un aviso en pantalla si llevas más de 7 días sin descargar uno.</p>
+    <p>En <b>Permisos</b> decides, usuario por usuario, qué secciones del menú puede ver cada quien (además de las restricciones generales de su rol).</p>`},
+};
 let _permisosMap={}; // userId → Set<sectionKey>
 // Clasifica candidatos de datos históricos (antes del campo descartado)
 function _esCandDescartado(c){
@@ -4780,6 +4856,8 @@ function showPage(p){
   if(p!==_curPageForBack){ _prevPageForBack=_curPageForBack; _curPageForBack=p; }
   const _backBtn=document.getElementById('btn-page-back');
   if(_backBtn) _backBtn.style.display=(_prevPageForBack && _prevPageForBack!==p)?'':'none';
+  const _ayudaBtn=document.getElementById('btn-page-ayuda');
+  if(_ayudaBtn) _ayudaBtn.style.display=(p==='ayuda')?'none':'';
   if(window.innerWidth<=768) closeMobileMenu();
   console.log('showPage llamado con:', p);
   console.log('USUARIO ACTUAL (auth):', JSON.stringify({id:currentUser?.id,email:currentUser?.email}));
@@ -4790,7 +4868,7 @@ function showPage(p){
   if(pg)pg.classList.add('active');
   const ni=document.getElementById('nav-'+p);
   if(ni)ni.classList.add('active');
-  const titles={dashboard:'Dashboard',empresas:'Empresas cliente','empresa-detail':'Detalle de empresa',pipeline:'Pipeline',vacantes:'Vacantes',candidatos:'Candidatos','candidatos-descartados':'Candidatos descartados',evaluaciones:'Librería de Evaluaciones','procesos-eval':'Procesos de Evaluación',kpis:'KPIs',reclutadores:'Reclutadores',tiempos:'Análisis de tiempos',ranking:'Ranking reclutadores',desercion:'Análisis de deserción',config:'Configuración','vacantes-eliminadas':'Vacantes eliminadas','contratados':'Contratados','garantias':'Garantías','activity-log':'Log de actividad','headcount':'Headcount Semanal',perfiles:'Perfiles de Puesto',ese:'ESE',documentacion:'Documentación',basedatos:'Base de datos de personal',personal:'Administrador de Personal',expedientes:'Expedientes',contratos:'Contratos',capacitacion:'Capacitación',induccion:'Inducción',disciplina:'Disciplina',comisiones:'Comisiones','headcount-autorizado':'Headcount Autorizado',procedimientos:'Procedimientos',nom035:'NOM 035','evaluaciones-eliminadas':'Evaluaciones eliminadas','perfiles-eliminados':'Perfiles eliminados'};
+  const titles={dashboard:'Dashboard',empresas:'Empresas cliente','empresa-detail':'Detalle de empresa',pipeline:'Pipeline',vacantes:'Vacantes',candidatos:'Candidatos','candidatos-descartados':'Candidatos descartados',evaluaciones:'Librería de Evaluaciones','procesos-eval':'Procesos de Evaluación',kpis:'KPIs',reclutadores:'Reclutadores',tiempos:'Análisis de tiempos',ranking:'Ranking reclutadores',desercion:'Análisis de deserción',config:'Configuración','vacantes-eliminadas':'Vacantes eliminadas','contratados':'Contratados','garantias':'Garantías','activity-log':'Log de actividad','headcount':'Headcount Semanal',perfiles:'Perfiles de Puesto',ese:'ESE',documentacion:'Documentación',basedatos:'Base de datos de personal',personal:'Administrador de Personal',expedientes:'Expedientes',contratos:'Contratos',capacitacion:'Capacitación',induccion:'Inducción',disciplina:'Disciplina',comisiones:'Comisiones','headcount-autorizado':'Headcount Autorizado',procedimientos:'Procedimientos',nom035:'NOM 035','evaluaciones-eliminadas':'Evaluaciones eliminadas','perfiles-eliminados':'Perfiles eliminados','colaboradores-eliminados':'Empleados eliminados',ayuda:'Centro de ayuda'};
   document.getElementById('page-title').textContent=titles[p]||p;
   closePanel();
   setTimeout(()=>renderPage(p),0);
@@ -4802,6 +4880,7 @@ async function renderPage(p){
   if(p==='garantias'){renderGarantias();return;}
   if(p==='activity-log'){renderActivityLog();return;}
   if(p==='config'){renderConfig();return;}
+  if(p==='ayuda'){renderAyuda();return;}
   if(p==='ese'){renderESE();return;}
   if(p==='documentacion'){renderDocumentacion();return;}
   if(p==='kpis'){renderKpis();return;}
@@ -20486,6 +20565,47 @@ async function importarRespaldo(input){
   input.value='';
 }
 
+let _ayudaSeleccion=null, _ayudaQ='';
+function renderAyuda(preselKey){
+  const page=document.getElementById('page-ayuda');
+  if(!page) return;
+  if(preselKey) _ayudaSeleccion=preselKey;
+  if(!_ayudaSeleccion) _ayudaSeleccion=Object.keys(AYUDA_ARTICULOS)[0];
+  const q=_searchNorm(_ayudaQ);
+  const grupos=SIDEBAR_NAV_GRUPOS.map(g=>{
+    const items=g.ids.map(navId=>{
+      const navKey=navId.replace(/^nav-/,'');
+      const sec=PERMISOS_SECCIONES.find(s=>s.key===navKey||s.navId===navKey);
+      const key=sec?.key||navKey;
+      const label=sec?.label||key;
+      if(q && !_searchNorm(label).includes(q)) return '';
+      const tiene=!!AYUDA_ARTICULOS[key];
+      return `<div onclick="renderAyuda('${key}')" style="padding:8px 12px;border-radius:7px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;${key===_ayudaSeleccion?'background:var(--accent);color:#fff':'color:var(--text2)'}">
+        <span>${_esc(label)}</span>
+        ${!tiene?'<span style="font-size:10px;opacity:.7">—</span>':''}
+      </div>`;
+    }).join('');
+    if(!items.replace(/\s/g,'')) return '';
+    return `<div style="margin-bottom:10px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);padding:6px 12px">${_esc(g.titulo)}</div>${items}</div>`;
+  }).join('');
+  const articulo=AYUDA_ARTICULOS[_ayudaSeleccion];
+  const seccionActual=PERMISOS_SECCIONES.find(s=>s.key===_ayudaSeleccion);
+  page.innerHTML=`<div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+    <div style="width:260px;flex-shrink:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:75vh;overflow-y:auto">
+      <input type="text" placeholder="Buscar módulo..." value="${_esc(_ayudaQ)}" oninput="_ayudaQ=this.value;renderAyuda()" style="width:100%;margin-bottom:10px">
+      ${grupos.replace(/\s/g,'')?grupos:'<div style="padding:12px;color:var(--text3);font-size:12px">Sin resultados.</div>'}
+    </div>
+    <div class="card" style="flex:1;min-width:280px;padding:24px;min-height:300px">
+      <div style="font-size:17px;font-weight:700;margin-bottom:14px"><i class="fa fa-circle-question" style="color:var(--accent);margin-right:6px"></i>${_esc(articulo?.titulo||seccionActual?.label||_ayudaSeleccion)}</div>
+      <div style="font-size:13.5px;line-height:1.7;color:var(--text2)">${articulo?articulo.texto:'<p>Todavía no hay un artículo para este módulo. Pídele a Luis que lo agregue si te hace falta.</p>'}</div>
+    </div>
+  </div>`;
+}
+function _abrirAyudaContextual(){
+  const origen=_curPageForBack;
+  showPage('ayuda');
+  setTimeout(()=>renderAyuda(origen||null),50);
+}
 function renderConfig(){
   const page = document.getElementById('page-config');
   if(!page) return;

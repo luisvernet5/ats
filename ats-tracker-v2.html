@@ -741,7 +741,6 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
 <div class="main-scroll">
   <div class="topbar">
     <button class="mob-menu-btn" onclick="toggleMobileMenu()" style="display:none;background:var(--accent);color:#fff;border:none;border-radius:6px;width:34px;height:34px;font-size:17px;cursor:pointer;flex-shrink:0">☰</button>
-    <button id="btn-page-back" class="btn btn-ghost btn-sm" onclick="_volverPaginaAnterior()" title="Regresar" style="display:none;flex-shrink:0"><i class="fa fa-arrow-left"></i></button>
     <div class="topbar-title" id="page-title">Dashboard</div>
     <div class="topbar-actions">
       <div id="mode-badge" style="font-size:11px;padding:3px 8px;border-radius:5px;font-weight:500"></div>
@@ -4847,15 +4846,10 @@ function getCandEtapaIdx(c){
    NAV
    ============================================================ */
 function nav(p){showPage(p)}
-let _prevPageForBack=null, _curPageForBack=null;
-function _volverPaginaAnterior(){ if(_prevPageForBack) showPage(_prevPageForBack); }
 function showPage(p){
   const _noRestore=['empresa-detail','vacante-detail','reclutador-detail','evaluaciones','procesos-eval','perfiles'];
   if(!_noRestore.includes(p)) sessionStorage.setItem('lastPage', p);
   if(currentUserData?.rol==='facturacion' && p!=='garantias' && p!=='ese') { showPage('garantias'); return; }
-  if(p!==_curPageForBack){ _prevPageForBack=_curPageForBack; _curPageForBack=p; }
-  const _backBtn=document.getElementById('btn-page-back');
-  if(_backBtn) _backBtn.style.display=(_prevPageForBack && _prevPageForBack!==p)?'':'none';
   const _ayudaBtn=document.getElementById('btn-page-ayuda');
   if(_ayudaBtn) _ayudaBtn.style.display=(p==='ayuda')?'none':'';
   if(window.innerWidth<=768) closeMobileMenu();
@@ -20602,9 +20596,9 @@ function renderAyuda(preselKey){
   </div>`;
 }
 function _abrirAyudaContextual(){
-  const origen=_curPageForBack;
+  const origen=document.querySelector('.page.active')?.id?.replace(/^page-/,'')||null;
   showPage('ayuda');
-  setTimeout(()=>renderAyuda(origen||null),50);
+  setTimeout(()=>renderAyuda(origen),50);
 }
 function renderConfig(){
   const page = document.getElementById('page-config');

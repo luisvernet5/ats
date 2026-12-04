@@ -12170,7 +12170,21 @@ function _loadEntrevistaData(c){
   eiToggle('ei-fam-audi-vw-info-div',c.fam_audi_vw==='Sí');
   calcEdad();
 }
+let _savingCandidato=false;
 async function saveCandidato(){
+  if(_savingCandidato)return;
+  _savingCandidato=true;
+  const _saveBtn=document.getElementById('cand-save-btn');
+  const _saveBtnHtml=_saveBtn?_saveBtn.innerHTML:'';
+  if(_saveBtn){_saveBtn.disabled=true;_saveBtn.innerHTML='<i class="fa fa-spinner fa-spin"></i> Guardando...';}
+  try{
+    await _saveCandidatoInner();
+  } finally {
+    _savingCandidato=false;
+    if(_saveBtn){_saveBtn.disabled=false;_saveBtn.innerHTML=_saveBtnHtml;}
+  }
+}
+async function _saveCandidatoInner(){
   const _id=document.getElementById('cand-id')?.value||'';
   if(_candModalMode==='entrevista'){
     const ci=DB.candidatos.findIndex(c=>c.id===_id);if(ci<0)return;

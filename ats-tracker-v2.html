@@ -292,6 +292,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
   .topbar { padding: 10px 14px !important; gap: 8px; }
   .topbar-title { font-size: 13px !important; }
   .topbar-actions .btn-ghost { display: none; }
+  .topbar-actions #notif-bell-btn { display: inline-flex !important; }
 
   /* PÁGINAS */
   .page { padding: 12px 10px !important; }
@@ -741,6 +742,13 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
     <button class="mob-menu-btn" onclick="toggleMobileMenu()" style="display:none;background:var(--accent);color:#fff;border:none;border-radius:6px;width:34px;height:34px;font-size:17px;cursor:pointer;flex-shrink:0">☰</button>
     <div class="topbar-title" id="page-title">Dashboard</div>
     <div class="topbar-actions">
+      <div style="position:relative">
+        <button id="notif-bell-btn" class="btn btn-ghost" onclick="toggleNotifPanel(event)" title="Notificaciones" style="position:relative">
+          <i class="fa fa-bell"></i>
+          <span id="notif-badge" style="display:none;position:absolute;top:2px;right:2px;background:#e5484d;color:#fff;border-radius:999px;min-width:16px;height:16px;font-size:10px;line-height:16px;text-align:center;padding:0 3px;font-weight:700"></span>
+        </button>
+        <div id="notif-panel" style="display:none;position:absolute;top:44px;right:0;width:400px;max-width:92vw;max-height:70vh;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:4000"></div>
+      </div>
       <div id="mode-badge" style="font-size:11px;padding:3px 8px;border-radius:5px;font-weight:500"></div>
       <button id="btn-topbar-exportar" class="btn btn-ghost" onclick="exportarCSV()"><i class="fa fa-file-excel"></i> Exportar Excel</button>
       <button id="btn-topbar-carga-masiva" class="btn btn-ghost" onclick="openImportVacantesModal()"><i class="fa fa-upload"></i> Carga masiva</button>
@@ -2759,6 +2767,7 @@ async function initSession() {
   adaptUIToRole();
   initSidebarState();
   _checkRespaldoReminder();
+  _notifRefrescar();
   document.body.style.visibility = 'visible';
   if(currentUserData?.rol === 'facturacion') { showPage('garantias'); return; }
   const lastPage = sessionStorage.getItem('lastPage');
@@ -2782,7 +2791,7 @@ function adaptUIToRole() {
       const el = document.getElementById(id); if(el) el.style.display='none';
     });
     // Mostrar exportar, carga masiva, nueva vacante y agregar candidato; ocultar el resto
-    const _keepIds = ['btn-topbar-exportar','btn-topbar-carga-masiva'];
+    const _keepIds = ['btn-topbar-exportar','btn-topbar-carga-masiva','notif-bell-btn'];
     const topbarActions = document.querySelector('.topbar-actions');
     if(topbarActions){
       topbarActions.querySelectorAll('button').forEach(btn=>{
@@ -2797,7 +2806,7 @@ function adaptUIToRole() {
       const el = document.getElementById(id); if(el) el.style.display='none';
     });
     const topbarActCo = document.querySelector('.topbar-actions');
-    if(topbarActCo) topbarActCo.querySelectorAll('button').forEach(btn => btn.style.display='none');
+    if(topbarActCo) topbarActCo.querySelectorAll('button').forEach(btn => { if(btn.id!=='notif-bell-btn') btn.style.display='none'; });
   } else if(rol === 'reclutador') {
     ['nav-empresas','nav-reclutadores','nav-tiempos','nav-ranking','nav-desercion','nav-config','nav-headcount'].forEach(id => {
       const el = document.getElementById(id); if(el) el.style.display='none';
@@ -2830,7 +2839,7 @@ function adaptUIToRole() {
     document.querySelectorAll('.nav-section').forEach(el => el.style.display='none');
     // Ocultar botones del topbar
     const topbarActFac = document.querySelector('.topbar-actions');
-    if(topbarActFac) topbarActFac.querySelectorAll('button').forEach(btn => btn.style.display='none');
+    if(topbarActFac) topbarActFac.querySelectorAll('button').forEach(btn => { if(btn.id!=='notif-bell-btn') btn.style.display='none'; });
     // Crear nav-garantias si no existe
     if(!document.getElementById('nav-garantias')) {
       const garantiaItem = document.createElement('div');
@@ -4431,6 +4440,241 @@ function getEmpresaEtapas(empId){
 }
 function _isEmpresaRole(){ return ['rh_cliente','coordinador'].includes(currentUserData?.rol); }
 function _userEmpresaId(){ return _isEmpresaRole() ? (currentUserData?.empresa_id||null) : null; }
+
+/* ── NOTIFICACIONES (campana) — alertas de vencimiento ───────────────
+   Se recalculan una vez por sesión a partir de datos ya existentes
+   (contratos, garantías, matriz de capacitación, SLA de vacantes),
+   filtradas por los menús que el usuario tiene activos y por su alcance
+   de empresa/reclutador. El estado de "visto" es una preferencia de
+   revisión personal (no un registro auditable), así que se guarda en
+   localStorage por usuario en vez de en una tabla de Supabase. */
+let _notifCache = [];
+const NOTIF_STALE_DIAS = 30; // no mostrar vencidos de hace más de N días (se asume ya gestionados)
+
+function _usuarioTieneSeccion(key){
+  const sec = PERMISOS_SECCIONES.find(s=>s.key===key);
+  const nid = sec?.navId || key;
+  const el = document.getElementById('nav-'+nid);
+  return !!el && el.style.display !== 'none';
+}
+function _notifDiasHasta(fechaStr){
+  if(!fechaStr) return null;
+  return Math.round((new Date(fechaStr+'T00:00:00') - new Date(today()+'T00:00:00'))/86400000);
+}
+function _notifSeenKey(){ return 'notif_vistas_'+(currentUser?.id||''); }
+function _notifSeenSet(){
+  try{ return new Set(JSON.parse(localStorage.getItem(_notifSeenKey())||'[]')); }catch(e){ return new Set(); }
+}
+function _notifMarcarVisto(key){
+  try{
+    const seen=_notifSeenSet();
+    seen.add(key);
+    localStorage.setItem(_notifSeenKey(), JSON.stringify(Array.from(seen).slice(-500)));
+  }catch(e){}
+  const item = _notifCache.find(n=>n.key===key);
+  if(item) item.visto = true;
+}
+function _notifMarcarTodasVistas(){
+  try{
+    const seen=_notifSeenSet();
+    _notifCache.forEach(n=>{ n.visto=true; seen.add(n.key); });
+    localStorage.setItem(_notifSeenKey(), JSON.stringify(Array.from(seen).slice(-500)));
+  }catch(e){}
+  _notifActualizarBadge();
+  _renderNotifPanel();
+}
+async function _notifFetchTablaJsonb(tabla){
+  try{
+    const rows = await _fetchAllRows(()=>sbClient.from(tabla).select('*'));
+    return rows.map(r=>r.data||r).filter(Boolean);
+  }catch(e){ console.warn('[Notif] Error leyendo '+tabla+':', e.message); return []; }
+}
+async function _notifFetchColaboradores(){
+  try{
+    if(DB.colaboradores && DB.colaboradores.length) return DB.colaboradores;
+    const {data,error} = await sbClient.from('colaboradores').select('*');
+    if(error) throw error;
+    return (data||[]).filter(c=>!c.eliminado);
+  }catch(e){ return []; }
+}
+function _notifPasaScopeEmpresa(empresaId){
+  if(_isEmpresaRole()){
+    const myEmp = _userEmpresaId();
+    return !myEmp || empresaId===myEmp;
+  }
+  return true;
+}
+function _notifPasaScopeReclutador(reclutadorId){
+  if(currentUserData?.rol==='reclutador') return !!reclutadorId && reclutadorId===currentUserData?.reclutador_id;
+  return true;
+}
+async function _notifGenerarContratos(colaboradores){
+  if(!_usuarioTieneSeccion('contratos') || currentUserData?.rol==='reclutador') return [];
+  const contratos = await _notifFetchTablaJsonb('contratos');
+  const out=[];
+  contratos.forEach(c=>{
+    if(!c.fecha_vencimiento || !_notifPasaScopeEmpresa(c.empresa_id)) return;
+    const diff=_notifDiasHasta(c.fecha_vencimiento);
+    if(diff===null || diff>30 || diff<-NOTIF_STALE_DIAS) return;
+    const emp=DB.empresas.find(e=>e.id===c.empresa_id)||{};
+    const colab=colaboradores.find(x=>x.id===c.colaborador_id)||{};
+    out.push({
+      key:`contrato_${c.id}_${diff<0?'vencido':'porvencer'}`,
+      vencido: diff<0,
+      titulo: diff<0 ? `Contrato vencido — ${colab.nombre||'Colaborador'}` : `Contrato por vencer — ${colab.nombre||'Colaborador'}`,
+      detalle: `${emp.nombre||''} · vence ${fmt(c.fecha_vencimiento)}${diff<0?` (hace ${Math.abs(diff)}d)`:` (en ${diff}d)`}`,
+      fecha: c.fecha_vencimiento,
+      accion: ()=>{ showPage('contratos'); setTimeout(()=>contratosOpenEmpresa(c.empresa_id), 200); },
+    });
+  });
+  return out;
+}
+async function _notifGenerarGarantias(){
+  if(!_usuarioTieneSeccion('garantias')) return [];
+  const vacsConGarantia = (DB.vacantes||[]).filter(v=>v.aplica_garantia && v.garantia_dias
+    && _notifPasaScopeEmpresa(v.empresa_id) && _notifPasaScopeReclutador(v.reclutador_id));
+  const out=[];
+  for(const v of vacsConGarantia){
+    let g=null;
+    try{ const r=await sbClient.from('garantias').select('*').eq('vacante_id', v.id).maybeSingle(); g=r.data; }catch(e){ continue; }
+    if(!g || !g.garantia_inicio) continue;
+    const d = new Date(g.garantia_inicio);
+    d.setDate(d.getDate()+parseInt(v.garantia_dias,10));
+    const vencG = d.toISOString().slice(0,10);
+    const diff=_notifDiasHasta(vencG);
+    if(diff===null || diff>7 || diff<-NOTIF_STALE_DIAS) continue;
+    const emp=DB.empresas.find(e=>e.id===v.empresa_id)||{};
+    out.push({
+      key:`garantia_${v.id}_${diff<0?'vencida':'porvencer'}`,
+      vencido: diff<0,
+      titulo: diff<0 ? `Garantía vencida — ${v.nombre||'Vacante'}` : `Garantía por vencer — ${v.nombre||'Vacante'}`,
+      detalle: `${emp.nombre||''} · vence ${fmt(vencG)}${diff<0?` (hace ${Math.abs(diff)}d)`:` (en ${diff}d)`}`,
+      fecha: vencG,
+      accion: ()=>{ openVacanteDetailView(v.id, v.empresa_id); },
+    });
+  }
+  return out;
+}
+async function _notifGenerarCapacitacion(colaboradores){
+  if(!_usuarioTieneSeccion('capacitacion') || currentUserData?.rol==='reclutador') return [];
+  const matriz = await _notifFetchTablaJsonb('capacitacion_matriz');
+  const out=[];
+  matriz.forEach(m=>{
+    if(!m.proxima_fecha || !_notifPasaScopeEmpresa(m.empresa_id)) return;
+    const diff=_notifDiasHasta(m.proxima_fecha);
+    if(diff===null || diff>30 || diff<-NOTIF_STALE_DIAS) return;
+    const emp=DB.empresas.find(e=>e.id===m.empresa_id)||{};
+    const colab=colaboradores.find(x=>x.id===m.colaborador_id)||{};
+    out.push({
+      key:`capmatriz_${m.id}_${diff<0?'vencido':'porvencer'}`,
+      vencido: diff<0,
+      titulo: diff<0 ? `Capacitación atrasada — ${colab.nombre||'Colaborador'}` : `Capacitación próxima — ${colab.nombre||'Colaborador'}`,
+      detalle: `${emp.nombre||''} · programada ${fmt(m.proxima_fecha)}${diff<0?` (hace ${Math.abs(diff)}d)`:` (en ${diff}d)`}`,
+      fecha: m.proxima_fecha,
+      accion: ()=>{ showPage('capacitacion'); setTimeout(()=>capacitacionOpenEmpresa(m.empresa_id), 200); },
+    });
+  });
+  return out;
+}
+function _notifGenerarVacantesSLA(){
+  if(!_usuarioTieneSeccion('vacantes')) return [];
+  const out=[];
+  (DB.vacantes||[]).forEach(v=>{
+    if(v.estado!=='Abierta' || !v.sla_dias || !v.fecha_apertura) return;
+    if(!_notifPasaScopeEmpresa(v.empresa_id) || !_notifPasaScopeReclutador(v.reclutador_id)) return;
+    const diasTranscurridos = Math.round((new Date(today()+'T00:00:00') - new Date(v.fecha_apertura+'T00:00:00'))/86400000);
+    const diasRestantes = v.sla_dias - diasTranscurridos;
+    if(diasRestantes>7 || diasRestantes<-NOTIF_STALE_DIAS) return;
+    const emp=DB.empresas.find(e=>e.id===v.empresa_id)||{};
+    out.push({
+      key:`vacsla_${v.id}_${diasRestantes<0?'vencido':'porvencer'}`,
+      vencido: diasRestantes<0,
+      titulo: diasRestantes<0 ? `SLA vencido — ${v.nombre||'Vacante'}` : `SLA por vencer — ${v.nombre||'Vacante'}`,
+      detalle: `${emp.nombre||''} · ${diasRestantes<0?`${Math.abs(diasRestantes)}d fuera de SLA`:`quedan ${diasRestantes}d de ${v.sla_dias}d`}`,
+      fecha: v.fecha_apertura,
+      accion: ()=>{ openVacanteDetailView(v.id, v.empresa_id); },
+    });
+  });
+  return out;
+}
+async function _notifRefrescar(){
+  if(SANDBOX_MODE){ _notifCache=[]; _notifActualizarBadge(); return; }
+  try{
+    const colaboradores = await _notifFetchColaboradores();
+    const [contratos,garantias,capacitacion] = await Promise.all([
+      _notifGenerarContratos(colaboradores),
+      _notifGenerarGarantias(),
+      _notifGenerarCapacitacion(colaboradores),
+    ]);
+    const vacantesSLA = _notifGenerarVacantesSLA();
+    const seen = _notifSeenSet();
+    const todas = [...contratos,...garantias,...capacitacion,...vacantesSLA].map(n=>({...n, visto:seen.has(n.key)}));
+    todas.sort((a,b)=>{
+      if(a.vencido!==b.vencido) return a.vencido?-1:1;
+      return (a.fecha||'').localeCompare(b.fecha||'');
+    });
+    _notifCache = todas;
+    _notifActualizarBadge();
+    const panel=document.getElementById('notif-panel');
+    if(panel && panel.style.display!=='none') _renderNotifPanel();
+  }catch(e){ console.warn('[Notif] Error al generar notificaciones:', e.message); }
+}
+function _notifActualizarBadge(){
+  const badge = document.getElementById('notif-badge');
+  if(!badge) return;
+  const pendientes = _notifCache.filter(n=>!n.visto).length;
+  if(pendientes>0){ badge.style.display='flex'; badge.style.alignItems='center'; badge.style.justifyContent='center'; badge.textContent = pendientes>99?'99+':String(pendientes); }
+  else badge.style.display='none';
+}
+function toggleNotifPanel(ev){
+  if(ev) ev.stopPropagation();
+  const panel = document.getElementById('notif-panel');
+  if(!panel) return;
+  const abrir = panel.style.display==='none';
+  panel.style.display = abrir ? 'block' : 'none';
+  if(abrir){
+    _renderNotifPanel();
+    document.addEventListener('click', _notifCerrarAlClickFuera, {capture:true, once:true});
+  }
+}
+function _notifCerrarAlClickFuera(e){
+  const panel = document.getElementById('notif-panel');
+  const bell = document.getElementById('notif-bell-btn');
+  if(panel && !panel.contains(e.target) && e.target!==bell && !bell?.contains(e.target)) panel.style.display='none';
+}
+function _notifClickItem(key){
+  const item = _notifCache.find(n=>n.key===key);
+  if(!item) return;
+  _notifMarcarVisto(key);
+  _notifActualizarBadge();
+  const panel=document.getElementById('notif-panel');
+  if(panel) panel.style.display='none';
+  try{ item.accion && item.accion(); }catch(e){}
+}
+function _renderNotifPanel(){
+  const panel = document.getElementById('notif-panel');
+  if(!panel) return;
+  if(!_notifCache.length){
+    panel.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px"><i class="fa fa-check-circle" style="font-size:20px;margin-bottom:8px;display:block;color:#22c55e"></i>Sin alertas pendientes.</div>`;
+    return;
+  }
+  const pendientes = _notifCache.filter(n=>!n.visto).length;
+  panel.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
+      <span style="font-weight:700;font-size:13px">Notificaciones</span>
+      ${pendientes>0?`<button style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer" onclick="_notifMarcarTodasVistas()">Marcar todas como vistas</button>`:''}
+    </div>
+    <div>${_notifCache.map(n=>`
+      <div onclick="_notifClickItem('${n.key}')" style="display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;${n.visto?'opacity:.55':''}">
+        <i class="fa ${n.vencido?'fa-circle-exclamation':'fa-clock'}" style="color:${n.vencido?'#e5484d':'#f59e0b'};margin-top:2px;font-size:13px"></i>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:600">${_esc(n.titulo)}</div>
+          <div style="font-size:11.5px;color:var(--text3);margin-top:2px">${_esc(n.detalle)}</div>
+        </div>
+        ${!n.visto?'<span style="width:7px;height:7px;border-radius:50%;background:var(--accent);margin-top:5px;flex-shrink:0"></span>':''}
+      </div>`).join('')}
+    </div>`;
+}
 // Igual que filtrar DB.vacantes por reclutador_id/empresa_id, pero también incluye las
 // vacantes marcadas "Eliminada" (excluidas de DB.vacantes). Sin esto, un candidato cuya
 // vacante fue eliminada después desaparece por completo de la vista del reclutador/empresa

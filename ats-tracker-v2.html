@@ -746,6 +746,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
       <button id="btn-topbar-exportar" class="btn btn-ghost" onclick="exportarCSV()"><i class="fa fa-file-excel"></i> Exportar Excel</button>
       <button id="btn-topbar-carga-masiva" class="btn btn-ghost" onclick="openImportVacantesModal()"><i class="fa fa-upload"></i> Carga masiva</button>
       <button class="btn btn-ghost" onclick="nav('vacantes');setTimeout(openVacanteModal,80)"><i class="fa fa-plus"></i> Nueva vacante</button>
+      <button class="btn btn-primary" onclick="openCandModal(null)"><i class="fa fa-user-plus"></i> Agregar candidato</button>
       <div style="position:relative">
         <button id="notif-bell-btn" class="btn btn-ghost" onclick="toggleNotifPanel(event)" title="Notificaciones" style="position:relative">
           <i class="fa fa-bell"></i>
@@ -753,7 +754,6 @@ input[type=checkbox],input[type=radio]{width:auto;min-width:auto;max-width:auto;
         </button>
         <div id="notif-panel" style="display:none;position:absolute;top:44px;right:0;width:400px;max-width:92vw;max-height:70vh;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:4000"></div>
       </div>
-      <button class="btn btn-primary" onclick="openCandModal(null)"><i class="fa fa-user-plus"></i> Agregar candidato</button>
     </div>
   </div>
 

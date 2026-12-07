@@ -20727,7 +20727,7 @@ function renderAyuda(preselKey){
   if(!_ayudaSeleccion) _ayudaSeleccion=Object.keys(AYUDA_ARTICULOS)[0];
   const q=_searchNorm(_ayudaQ);
   const grupos=SIDEBAR_NAV_GRUPOS.map(g=>{
-    const items=g.ids.map(navId=>{
+    const items=g.ids.filter(navId=>navId!=='nav-ayuda').map(navId=>{
       const navKey=navId.replace(/^nav-/,'');
       const sec=PERMISOS_SECCIONES.find(s=>s.key===navKey||s.navId===navKey);
       const key=sec?.key||navKey;

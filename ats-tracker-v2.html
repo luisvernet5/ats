@@ -20732,6 +20732,8 @@ function renderAyuda(preselKey){
       const sec=PERMISOS_SECCIONES.find(s=>s.key===navKey||s.navId===navKey);
       const key=sec?.key||navKey;
       const label=sec?.label||key;
+      const navEl=document.getElementById(navId);
+      if(!navEl || navEl.style.display==='none') return '';
       if(q && !_searchNorm(label).includes(q)) return '';
       const tiene=!!AYUDA_ARTICULOS[key];
       return `<div onclick="renderAyuda('${key}')" style="padding:8px 12px;border-radius:7px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;${key===_ayudaSeleccion?'background:var(--accent);color:#fff':'color:var(--text2)'}">

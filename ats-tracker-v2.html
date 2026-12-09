@@ -5011,7 +5011,7 @@ function showPage(p){
   if(!_noRestore.includes(p)) sessionStorage.setItem('lastPage', p);
   if(currentUserData?.rol==='facturacion' && p!=='garantias' && p!=='ese') { showPage('garantias'); return; }
   const _ayudaBtn=document.getElementById('btn-page-ayuda');
-  if(_ayudaBtn) _ayudaBtn.style.display=(p==='ayuda')?'none':'';
+  if(_ayudaBtn) _ayudaBtn.style.display=(p==='ayuda'||!AYUDA_ARTICULOS[p])?'none':'';
   if(window.innerWidth<=768) closeMobileMenu();
   console.log('showPage llamado con:', p);
   console.log('USUARIO ACTUAL (auth):', JSON.stringify({id:currentUser?.id,email:currentUser?.email}));

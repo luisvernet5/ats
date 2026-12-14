@@ -23059,6 +23059,7 @@ function renderPerfilesEmpresa(empId){
   if(!page) return;
   _pfCurrentEmpId=empId;
   _mfReset('pf-flt-proy','pf-flt-dep');
+  window._pfSearchQ='';
   const emp = DB.empresas.find(e=>e.id===empId)||{};
   const todosPerfiles = DB.perfilesPuesto.filter(p=>p.empresa_id===empId);
   const proyOpts=[...new Set(todosPerfiles.map(p=>p.proyecto).filter(Boolean))].sort().map(v=>({value:v,label:v}));
@@ -23073,6 +23074,7 @@ function renderPerfilesEmpresa(empId){
       </div>
     </div>
     <div class="fbar" style="margin-bottom:14px">
+      <input type="text" id="pf-search" placeholder="Buscar puesto..." value="${_esc(window._pfSearchQ||'')}" oninput="window._pfSearchQ=this.value;_pfRenderTabla()" style="flex:none;width:220px;height:36px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font-size:13px">
       <div id="wrap-pf-flt-proy" style="flex:none"><button id="btn-pf-flt-proy" onclick="_mfOpen('pf-flt-proy',event)" style="display:flex;align-items:center;gap:6px;padding:0 10px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:13px;white-space:nowrap;min-width:110px;max-width:220px;justify-content:space-between"><span id="lbl-pf-flt-proy" style="overflow:hidden;text-overflow:ellipsis">Proyecto</span><i class="fa fa-chevron-down" style="font-size:10px;color:var(--text3);flex-shrink:0"></i></button></div>
       <div id="wrap-pf-flt-dep" style="flex:none"><button id="btn-pf-flt-dep" onclick="_mfOpen('pf-flt-dep',event)" style="display:flex;align-items:center;gap:6px;padding:0 10px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:13px;white-space:nowrap;min-width:130px;max-width:220px;justify-content:space-between"><span id="lbl-pf-flt-dep" style="overflow:hidden;text-overflow:ellipsis">Departamento</span><i class="fa fa-chevron-down" style="font-size:10px;color:var(--text3);flex-shrink:0"></i></button></div>
     </div>
@@ -23108,9 +23110,11 @@ function _pfRenderTabla(){
   const mfP=_mfGet('pf-flt-proy'), mfD=_mfGet('pf-flt-dep');
   const _isCoord=currentUserData?.rol==='coordinador';
   const todosPerfiles=DB.perfilesPuesto.filter(p=>p.empresa_id===empId);
+  const q=_searchNorm(window._pfSearchQ||'');
   let perfiles=todosPerfiles.filter(p=>{
     if(mfP&&!mfP.has(p.proyecto||'')) return false;
     if(mfD&&!mfD.has(p.departamento||'')) return false;
+    if(q&&!_searchNorm(p.nombre_puesto||'').includes(q)) return false;
     return true;
   });
   const s=window._pfSort||{field:null,dir:'asc'};
@@ -23155,7 +23159,7 @@ function _pfRenderTabla(){
     <thead><tr>
       <th style="width:36px;text-align:center">#</th><th>Nombre del puesto</th><th>Proyecto</th><th>Departamento</th><th style="white-space:nowrap">Últ. modificación</th><th></th>
     </tr></thead>
-    <tbody>${rows||`<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px">Sin perfiles${(mfP||mfD)?' que coincidan con los filtros':' registrados — agrega el primero'}${_coordScopeWarning()}</td></tr>`}</tbody>
+    <tbody>${rows||`<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px">Sin perfiles${(mfP||mfD||q)?' que coincidan con los filtros':' registrados — agrega el primero'}${_coordScopeWarning()}</td></tr>`}</tbody>
   </table></div>
   <div style="font-size:12px;color:var(--text3);padding:8px 0">Mostrando <strong>${perfiles.length}</strong> registros</div>`;
 }

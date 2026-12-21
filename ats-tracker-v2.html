@@ -2792,7 +2792,7 @@ function adaptUIToRole() {
     </div>`;
   }
   if(rol === 'rh_cliente') {
-    ['nav-empresas','nav-pipeline','nav-reclutadores','nav-tiempos','nav-ranking','nav-desercion','nav-config','nav-headcount','nav-ese'].forEach(id => {
+    ['nav-empresas','nav-pipeline','nav-reclutadores','nav-tiempos','nav-ranking','nav-desercion','nav-config','nav-headcount','nav-ese','nav-activity-log'].forEach(id => {
       const el = document.getElementById(id); if(el) el.style.display='none';
     });
     // Mostrar exportar, carga masiva, nueva vacante y agregar candidato; ocultar el resto
@@ -2807,7 +2807,7 @@ function adaptUIToRole() {
       });
     }
   } else if(rol === 'coordinador') {
-    ['nav-empresas','nav-reclutadores','nav-tiempos','nav-ranking','nav-desercion','nav-config','nav-headcount','nav-ese'].forEach(id => {
+    ['nav-empresas','nav-reclutadores','nav-tiempos','nav-ranking','nav-desercion','nav-config','nav-headcount','nav-ese','nav-activity-log'].forEach(id => {
       const el = document.getElementById(id); if(el) el.style.display='none';
     });
     const topbarActCo = document.querySelector('.topbar-actions');
@@ -4676,6 +4676,17 @@ function getEmpresaEtapas(empId){
 }
 function _isEmpresaRole(){ return ['rh_cliente','coordinador'].includes(currentUserData?.rol); }
 function _userEmpresaId(){ return _isEmpresaRole() ? (currentUserData?.empresa_id||null) : null; }
+// Candado de alcance por empresa para las funciones "abrir empresa X" de cada módulo:
+// un usuario rh_cliente/coordinador nunca debe poder renderizar datos de una empresa que
+// no sea la suya, sin importar de dónde venga el empId (clic normal, deep-link de la
+// bitácora, notificación, URL restaurada, etc.). Rechaza en vez de redirigir en silencio
+// para que quede claro que el enlace no era válido para ese usuario.
+function _empresaScopeOk(empId){
+  if(!_isEmpresaRole()) return true;
+  if(empId===_userEmpresaId()) return true;
+  showToast('No tienes acceso a esa empresa','err');
+  return false;
+}
 
 /* ── NOTIFICACIONES (campana) — alertas de vencimiento ───────────────
    Se recalculan una vez por sesión a partir de datos ya existentes
@@ -5123,6 +5134,7 @@ function renderContratos(){
   _renderModuloDashboard('page-contratos','contratosOpenEmpresa','contratos');
 }
 async function contratosOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _contOpenEmpId=empId;
   _contVista='contratos';
   _contVencerFiltro='todos'; _contVencerDesde=''; _contVencerHasta='';
@@ -6493,6 +6505,7 @@ function renderCapacitacion(){
   _renderModuloDashboard('page-capacitacion','capacitacionOpenEmpresa','capacitacion');
 }
 async function capacitacionOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _capOpenEmpId=empId;
   _capVista='cursos';
   _capVencerFiltro='todos'; _capVencerDesde=''; _capVencerHasta='';
@@ -7699,6 +7712,7 @@ function renderInduccion(){
 }
 
 async function induccionOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _indOpenEmpId=empId;
   _indTab='documentacion';
   _indAccionesLoaded=false;
@@ -8318,6 +8332,7 @@ function renderDisciplina(){
 }
 
 async function disciplinaOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _discOpenEmpId=empId;
   _discQ='';
   const page=document.getElementById('page-disciplina');
@@ -8670,6 +8685,7 @@ function renderComisiones(){
 }
 
 async function comisionesOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _comOpenEmpId=empId;
   _comTipo='antiguedad';
   const page=document.getElementById('page-comisiones');
@@ -8932,7 +8948,7 @@ function renderHeadcountAutorizado(){
   if(_hcaOpenEmpId){_hcaCargarYRenderizar(_hcaOpenEmpId);return;}
   _renderModuloDashboard('page-headcount-autorizado','headcountAutorizadoOpenEmpresa','headcount_autorizado');
 }
-async function headcountAutorizadoOpenEmpresa(empId){_hcaOpenEmpId=empId;_hcaProyectoActual=null;await _hcaCargarYRenderizar(empId);}
+async function headcountAutorizadoOpenEmpresa(empId){if(!_empresaScopeOk(empId)) return;_hcaOpenEmpId=empId;_hcaProyectoActual=null;await _hcaCargarYRenderizar(empId);}
 function headcountAutorizadoBack(){_hcaOpenEmpId=null;_hcaProyectoActual=null;renderHeadcountAutorizado();}
 function hcaAbrirProyecto(proyecto){_hcaProyectoActual=proyecto;_hcaOrdenVista='original';_hcaRender(_hcaOpenEmpId);}
 function hcaVolverProyectos(){_hcaProyectoActual=null;_hcaRender(_hcaOpenEmpId);}
@@ -9861,6 +9877,7 @@ function renderEmpresas(){
    EMPRESA DETAIL
    ============================================================ */
 function openEmpresaDetail(empId){
+  if(!_empresaScopeOk(empId)) return;
   const e=DB.empresas.find(x=>x.id===empId);
   if(!e)return;
   // Detect if returning to same empresa to preserve filter state
@@ -13412,7 +13429,10 @@ async function borrarEvaluacionPermanente(id){
 function renderPerfilesEliminados(){
   const page = document.getElementById('page-perfiles-eliminados');
   if(!page) return;
-  const lista = DB.perfilesEliminados||[];
+  const empIdScope = _userEmpresaId();
+  let lista = DB.perfilesEliminados||[];
+  if(empIdScope) lista = lista.filter(p=>p.empresa_id===empIdScope);
+  const _isAdmin = currentUserData?.rol==='admin';
   page.innerHTML = `<div>
     ${!lista.length ? '<div style="color:var(--text3);font-size:13px">No hay perfiles eliminados.</div>' :
     `<div class="table-wrap"><table class="table">
@@ -13427,8 +13447,8 @@ function renderPerfilesEliminados(){
           <td style="font-size:12px;color:var(--text3)">${_esc(p.departamento||'—')}</td>
           <td style="font-size:12px;color:var(--text3)">${fecha}</td>
           <td style="white-space:nowrap">
-            <button class="btn btn-green btn-sm" onclick="restaurarPerfil('${p.id}')"><i class="fa fa-undo"></i> Restaurar</button>
-            <button class="btn btn-danger btn-sm" onclick="borrarPerfilPermanente('${p.id}')"><i class="fa fa-trash"></i></button>
+            ${_isAdmin?`<button class="btn btn-green btn-sm" onclick="restaurarPerfil('${p.id}')"><i class="fa fa-undo"></i> Restaurar</button>
+            <button class="btn btn-danger btn-sm" onclick="borrarPerfilPermanente('${p.id}')"><i class="fa fa-trash"></i></button>`:''}
           </td>
         </tr>`;
       }).join('')}</tbody>
@@ -13456,7 +13476,9 @@ async function borrarPerfilPermanente(id){
 function renderVacantesEliminadas(){
   const page = document.getElementById('page-vacantes-eliminadas');
   if(!page) return;
-  const eliminadas = DB.vacantesEliminadas||[];
+  const empIdScope = _userEmpresaId();
+  let eliminadas = DB.vacantesEliminadas||[];
+  if(empIdScope) eliminadas = eliminadas.filter(v=>v.empresa_id===empIdScope);
   if(!eliminadas.length){
     page.innerHTML='<div><div style="color:var(--text3);font-size:13px">No hay vacantes eliminadas.</div></div>';
     return;
@@ -16495,7 +16517,8 @@ async function renderHeadCount(){
   const rhEmpId = currentUserData?.empresa_id || null;
   // Roles empresa van directo a su empresa
   if(isRhC && rhEmpId && DB.empresas.find(e=>e.id===rhEmpId)?.modulos?.headcount!==false){ await renderHCEmpresa(rhEmpId); return; }
-  const empresas = DB.empresas.filter(e=>e.modulos?.headcount!==false);
+  let empresas = DB.empresas.filter(e=>e.modulos?.headcount!==false);
+  if(isRhC) empresas = empresas.filter(e=>e.id===rhEmpId);
   const {data:semanasRows} = await sbClient.from('hc_resumen').select('empresa_id,semana,anio');
   const semanasPorEmpresa = new Map();
   (semanasRows||[]).forEach(r=>{
@@ -16528,6 +16551,7 @@ async function renderHeadCount(){
 async function renderHCEmpresa(empId){
   const page = document.getElementById('page-headcount');
   if(!page) return;
+  if(!_empresaScopeOk(empId)) return;
   const emp = DB.empresas.find(x=>x.id===empId)||{};
   const isRhC = _isEmpresaRole();
   const color = emp.color||'#2AAADE';
@@ -18309,7 +18333,7 @@ function _persRenderDashboard(){
     </div>
   </div>`;
 }
-function personalOpenEmpresa(empId){_persQ='';_persOpenEmpId=empId;renderPersonal();}
+function personalOpenEmpresa(empId){if(!_empresaScopeOk(empId)) return;_persQ='';_persOpenEmpId=empId;renderPersonal();}
 function personalBack(){_persQ='';_persOpenEmpId=null;renderPersonal();}
 
 function _persColabList(empId){
@@ -18667,6 +18691,7 @@ function _expRenderDashboard(){
   </div>`;
 }
 async function expOpenEmpresa(empId){
+  if(!_empresaScopeOk(empId)) return;
   _expQ='';_expOpenEmpId=empId;
   const page=document.getElementById('page-expedientes');
   if(page) page.innerHTML='<div style="padding:60px;text-align:center;color:var(--text3)"><i class="fa fa-spinner fa-spin" style="font-size:22px;margin-bottom:12px;display:block"></i>Cargando...</div>';
@@ -19485,7 +19510,10 @@ async function renderColaboradoresEliminados(){
     }
     _persLoaded=true;
   }
-  const lista=DB.colaboradoresEliminados||[];
+  const empIdScope=_userEmpresaId();
+  let lista=DB.colaboradoresEliminados||[];
+  if(empIdScope) lista=lista.filter(c=>c.empresa_id===empIdScope);
+  const _isAdmin=currentUserData?.rol==='admin';
   page.innerHTML=`<div>
     ${!lista.length?'<div style="color:var(--text3);font-size:13px">No hay empleados eliminados.</div>':
     `<div class="table-wrap"><table class="table">
@@ -19501,8 +19529,8 @@ async function renderColaboradoresEliminados(){
           <td style="font-size:12px;color:var(--text3)">${_esc(c.departamento||'—')}</td>
           <td style="font-size:12px;color:var(--text3)">${fecha}</td>
           <td style="white-space:nowrap">
-            <button class="btn btn-green btn-sm" onclick="restaurarColaborador('${c.id}')"><i class="fa fa-undo"></i> Reactivar</button>
-            <button class="btn btn-danger btn-sm" onclick="borrarColaboradorPermanente('${c.id}')"><i class="fa fa-trash"></i></button>
+            ${_isAdmin?`<button class="btn btn-green btn-sm" onclick="restaurarColaborador('${c.id}')"><i class="fa fa-undo"></i> Reactivar</button>
+            <button class="btn btn-danger btn-sm" onclick="borrarColaboradorPermanente('${c.id}')"><i class="fa fa-trash"></i></button>`:''}
           </td>
         </tr>`;
       }).join('')}</tbody>
@@ -19901,7 +19929,7 @@ function _bdRenderDashboard(){
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${cards||'<div style="color:var(--text3)">Sin empresas registradas.</div>'}</div>
   </div>`;
 }
-function bdOpenEmpresa(empId){_bdQ='';_bdOpenEmpId=empId;renderBaseDatos();}
+function bdOpenEmpresa(empId){if(!_empresaScopeOk(empId)) return;_bdQ='';_bdOpenEmpId=empId;renderBaseDatos();}
 function bdBack(){_bdQ='';_bdOpenEmpId=null;renderBaseDatos();}
 function _bdRenderDetail(empId){
   const page=document.getElementById('page-basedatos'); if(!page) return;
@@ -23057,6 +23085,7 @@ let _pfCurrentEmpId=null;
 function renderPerfilesEmpresa(empId){
   const page = document.getElementById('page-perfiles');
   if(!page) return;
+  if(!_empresaScopeOk(empId)) return;
   _pfCurrentEmpId=empId;
   _mfReset('pf-flt-proy','pf-flt-dep');
   window._pfSearchQ='';
@@ -25959,6 +25988,14 @@ function _eseFmt(d){ return d ? new Date(d+'T12:00:00').toLocaleDateString('es-M
 
 function _eseFiltered(){
   let list = [...DB.ese];
+  const empIdScope = _userEmpresaId();
+  if(empIdScope){
+    list = list.filter(e=>{
+      const cand = DB.candidatos.find(c=>c.id===e.candidato_id);
+      const vac = DB.vacantes.find(v=>v.id===cand?.vacante_id);
+      return vac?.empresa_id===empIdScope;
+    });
+  }
   if(_eseQ){
     const q = _searchNorm(_eseQ);
     list = list.filter(e=>{
@@ -26227,6 +26264,7 @@ function exportESEExcel(){
 let _n035Built = false;
 let _n035EmpresaATS = null; // id de la empresa (DB.empresas) seleccionada para trabajar su NOM-035
 function n035SeleccionarEmpresaATS(empId){
+  if(!_empresaScopeOk(empId)) return;
   _n035EmpresaATS = empId;
   _n035Built = false;
   renderNom035();
@@ -32536,6 +32574,7 @@ function renderProcedimientos(){
 function renderProcedimientosEmpresa(empId){
   const page=document.getElementById('page-procedimientos');
   if(!page)return;
+  if(!_empresaScopeOk(empId)) return;
   _procEmpId=empId;_procPerfilId=null;
   const emp=DB.empresas.find(e=>e.id===empId)||{};
   const color=emp.color||'#2AAADE';

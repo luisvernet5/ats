@@ -7733,6 +7733,8 @@ async function indSetTab(tab){
     const btn=document.getElementById('indtab-'+t);
     if(btn) btn.className=`btn btn-sm ${t===tab?'btn-primary':'btn-ghost'}`;
   });
+  const searchWrap=document.getElementById('ind-control-search-wrap');
+  if(searchWrap) searchWrap.style.display=tab==='control'?'':'none';
   if(tab==='acciones'||tab==='control'){
     if(!_indAccionesLoaded){
       await _indCargarAcciones(_indOpenEmpId);
@@ -7826,10 +7828,11 @@ function _indRenderEmpresa(empId){
       ${emp.logo?`<img src="${emp.logo}" style="height:32px;object-fit:contain;border-radius:4px">`:`<div style="width:32px;height:32px;border-radius:8px;background:${color}22;display:flex;align-items:center;justify-content:center"><i class="fa fa-building" style="color:${color}"></i></div>`}
       <span style="font-size:16px;font-weight:700">${_esc(emp.nombre||'')}</span>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:16px">
+    <div style="display:flex;gap:6px;margin-bottom:16px;align-items:center">
       <button id="indtab-documentacion" class="btn btn-sm ${_indTab==='documentacion'?'btn-primary':'btn-ghost'}" onclick="indSetTab('documentacion')"><i class="fa fa-folder-open"></i> Documentación</button>
       <button id="indtab-acciones" class="btn btn-sm ${_indTab==='acciones'?'btn-primary':'btn-ghost'}" onclick="indSetTab('acciones')"><i class="fa fa-list-check"></i> Acciones</button>
       <button id="indtab-control" class="btn btn-sm ${_indTab==='control'?'btn-primary':'btn-ghost'}" onclick="indSetTab('control')"><i class="fa fa-id-card-clip"></i> Control de inducción</button>
+      <div id="ind-control-search-wrap" style="margin-left:auto;display:${_indTab==='control'?'':'none'}"></div>
     </div>
     <div id="ind-panel-documentacion" style="display:${_indTab==='documentacion'?'':'none'}">
       <div class="sec-title">Documentación de inducción</div>
@@ -8026,10 +8029,15 @@ function _indControlVolver(){
 
 function _indRenderControlPanel(){
   const panel=document.getElementById('ind-panel-control'); if(!panel) return;
+  const searchWrap=document.getElementById('ind-control-search-wrap');
   const empId=_indOpenEmpId;
   if(_indControlColabId){
+    if(searchWrap) searchWrap.innerHTML='';
     _indRenderControlDetalle(panel,empId,_indControlColabId);
     return;
+  }
+  if(searchWrap){
+    searchWrap.innerHTML=`<input type="text" placeholder="Buscar colaborador..." value="${_esc(_indControlQ)}" oninput="_indControlFiltrar(this.value)" style="width:260px;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">`;
   }
   const colabs=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
   const q=_searchNorm(_indControlQ);
@@ -8050,9 +8058,7 @@ function _indRenderControlPanel(){
       <i class="fa fa-chevron-right" style="color:var(--text3);font-size:12px"></i>
     </div>`;
   }).join('');
-  panel.innerHTML=`
-    <input type="text" placeholder="Buscar colaborador..." value="${_esc(_indControlQ)}" oninput="_indControlFiltrar(this.value)" style="width:260px;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);margin-bottom:14px">
-    <div>${rows||'<div style="text-align:center;padding:40px;color:var(--text3)">Sin colaboradores que coincidan.</div>'}</div>`;
+  panel.innerHTML=`<div>${rows||'<div style="text-align:center;padding:40px;color:var(--text3)">Sin colaboradores que coincidan.</div>'}</div>`;
 }
 
 function _indRenderControlDetalle(panel,empId,colabId){

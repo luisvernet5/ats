@@ -10215,16 +10215,36 @@ function _openColPanelHelper(panelId, btnId, colDefs, visMap, toggleFn){
   const topPos=useBelow?rect.bottom+4:rect.top-maxH-4;
   const leftOrRight=rect.left+180>window.innerWidth?`right:${window.innerWidth-rect.right}px`:`left:${rect.left}px`;
   panel.style.cssText=`position:fixed;top:${topPos}px;${leftOrRight};background:var(--surface);border:1px solid var(--border2);border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.12);z-index:1000;min-width:180px;max-height:${maxH}px;overflow-y:auto;padding:6px 0`;
+  const allVisible=colDefs.every(({key})=>visMap[key]!==false);
   panel.innerHTML=`<div style="padding:6px 14px 4px;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em">Columnas visibles</div>`+
+    `<label style="display:flex;align-items:center;gap:8px;padding:5px 12px 9px;cursor:pointer;border-radius:6px;font-size:13px;user-select:none;border-bottom:1px solid var(--border);margin-bottom:4px"
+      onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+      <input type="checkbox" id="${panelId}-all" ${allVisible?'checked':''}
+        style="accent-color:var(--accent);width:14px;height:14px">
+      <strong>Seleccionar todo</strong>
+    </label>`+
     colDefs.map(({key,label})=>`
       <label style="display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;border-radius:6px;font-size:13px;user-select:none"
         onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
-        <input type="checkbox" ${visMap[key]===false?'':'checked'}
+        <input type="checkbox" class="${panelId}-item" ${visMap[key]===false?'':'checked'}
           style="accent-color:var(--accent);width:14px;height:14px"
           onchange="${toggleFn}('${key}')">
         ${label}
       </label>`).join('');
   document.body.appendChild(panel);
+  const allCb=panel.querySelector(`#${panelId}-all`);
+  const itemCbs=[...panel.querySelectorAll(`.${panelId}-item`)];
+  allCb.addEventListener('change',()=>{
+    const checked=allCb.checked;
+    colDefs.forEach(({key})=>{
+      const currentlyVisible=visMap[key]!==false;
+      if(currentlyVisible!==checked) window[toggleFn](key);
+    });
+    itemCbs.forEach(cb=>{ cb.checked=checked; });
+  });
+  itemCbs.forEach(cb=>{
+    cb.addEventListener('change',()=>{ allCb.checked=colDefs.every(({key})=>visMap[key]!==false); });
+  });
   const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!==btnId)closePanel();};
   const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};
@@ -10309,16 +10329,36 @@ function openEDColPanel(){
   const maxH=Math.min(Math.max(spaceBelow,spaceAbove),400);
   const topPos=spaceBelow>=spaceAbove?rect.bottom+4:rect.top-Math.min(spaceAbove,400)-4;
   panel.style.cssText=`position:fixed;top:${topPos}px;right:${window.innerWidth-rect.right}px;background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:6px 4px;z-index:1000;box-shadow:0 4px 20px rgba(0,0,0,.15);min-width:170px;max-height:${maxH}px;overflow-y:auto`;
+  const edAllVisible=_edColDefs.every(({key})=>_edColVis[key]!==false);
   panel.innerHTML=`<div style="font-size:11px;font-weight:600;color:var(--text3);padding:4px 12px 6px;text-transform:uppercase;letter-spacing:.04em">Columnas visibles</div>`+
+    `<label style="display:flex;align-items:center;gap:8px;padding:5px 12px 9px;cursor:pointer;border-radius:6px;font-size:13px;user-select:none;border-bottom:1px solid var(--border);margin-bottom:4px"
+      onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+      <input type="checkbox" id="ed-col-all" ${edAllVisible?'checked':''}
+        style="accent-color:var(--accent);width:14px;height:14px">
+      <strong>Seleccionar todo</strong>
+    </label>`+
     _edColDefs.map(({key,label})=>`
       <label style="display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;border-radius:6px;font-size:13px;user-select:none"
         onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
-        <input type="checkbox" id="ed-col-cb-${key}" ${_edColVis[key]===false?'':'checked'}
+        <input type="checkbox" id="ed-col-cb-${key}" class="ed-col-item" ${_edColVis[key]===false?'':'checked'}
           style="accent-color:var(--accent);width:14px;height:14px"
           onchange="toggleEDCol('${key}')">
         ${label}
       </label>`).join('');
   document.body.appendChild(panel);
+  const edAllCb=panel.querySelector('#ed-col-all');
+  const edItemCbs=[...panel.querySelectorAll('.ed-col-item')];
+  edAllCb.addEventListener('change',()=>{
+    const checked=edAllCb.checked;
+    _edColDefs.forEach(({key})=>{
+      const currentlyVisible=_edColVis[key]!==false;
+      if(currentlyVisible!==checked) toggleEDCol(key);
+    });
+    edItemCbs.forEach(cb=>{ cb.checked=checked; });
+  });
+  edItemCbs.forEach(cb=>{
+    cb.addEventListener('change',()=>{ edAllCb.checked=_edColDefs.every(({key})=>_edColVis[key]!==false); });
+  });
   const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!=='btn-ed-col-vis')closePanel();};
   const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};

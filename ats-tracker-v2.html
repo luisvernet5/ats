@@ -6545,6 +6545,30 @@ async function _capCargarDatosEmpresa(empId){
 const CAPACITACION_PERIODICIDADES=['Única vez','Mensual','Bimestral','Trimestral','Semestral','Anual','Bianual'];
 let _capVista='cursos'; // 'cursos' | 'matriz' | 'vencer'
 let _capVencerFiltro='todos',_capVencerDesde='',_capVencerHasta='';
+let _capMatrizQ='';
+let _capMatrizEmpId=null;
+let _capColVis=JSON.parse(localStorage.getItem('cap_col_vis')||'{}');
+function _capMatrizSetQ(empId,val){ _capMatrizQ=val; _capRenderEmpresa(empId); }
+function _capColDefs(empId){
+  return (DB.capacitacionCursos||[]).filter(c=>c.empresa_id===empId).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}))
+    .map((curso,i)=>({key:curso.id, label:curso.nombre||'Curso sin nombre', col:i+2}));
+}
+function _applyCapColVis(empId){
+  let css='';
+  _capColDefs(empId).forEach(({key,col})=>{
+    if(_capColVis[key]===false)
+      css+=`#cap-matriz-wrap table th:nth-child(${col}),#cap-matriz-wrap table td:nth-child(${col}){display:none!important}`;
+  });
+  let s=document.getElementById('cap-col-vis-style');
+  if(!s){s=document.createElement('style');s.id='cap-col-vis-style';document.head.appendChild(s);}
+  s.textContent=css;
+}
+function toggleCapCol(key){
+  _capColVis[key]=(_capColVis[key]===false)?true:false;
+  localStorage.setItem('cap_col_vis',JSON.stringify(_capColVis));
+  _applyCapColVis(_capMatrizEmpId);
+}
+function openCapColPanel(empId){ _capMatrizEmpId=empId; _openColPanelHelper('cap-col-panel','btn-cap-col-vis',_capColDefs(empId),_capColVis,'toggleCapCol'); }
 function capacitacionSetVista(empId,vista){ _capVista=vista; _capRenderEmpresa(empId); }
 function _capVencerSetFiltro(empId,val){ _capVencerFiltro=val; _capRenderEmpresa(empId); }
 function _capVencerSetRango(empId,campo,val){ if(campo==='desde')_capVencerDesde=val; else _capVencerHasta=val; _capRenderEmpresa(empId); }
@@ -6710,10 +6734,18 @@ function _capVencerExportarPDF(empId){
   doc.save(`Cursos_por_vencer_${(emp.nombre||'empresa').replace(/[^a-zA-Z0-9]/g,'_')}.pdf`);
 }
 function _capMatrizHtml(empId){
+  _capMatrizEmpId=empId;
   const cursos=(DB.capacitacionCursos||[]).filter(c=>c.empresa_id===empId).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
-  const colabs=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
+  const colabsTodos=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
   if(!cursos.length) return `<div style="text-align:center;padding:40px;color:var(--text3)"><i class="fa fa-table-cells" style="font-size:32px;display:block;margin-bottom:10px;opacity:.4"></i>Registra al menos un curso para poder armar la matriz.</div>`;
-  if(!colabs.length) return `<div style="text-align:center;padding:40px;color:var(--text3)"><i class="fa fa-users" style="font-size:32px;display:block;margin-bottom:10px;opacity:.4"></i>Esta empresa no tiene colaboradores activos en Administrador de Personal.</div>`;
+  if(!colabsTodos.length) return `<div style="text-align:center;padding:40px;color:var(--text3)"><i class="fa fa-users" style="font-size:32px;display:block;margin-bottom:10px;opacity:.4"></i>Esta empresa no tiene colaboradores activos en Administrador de Personal.</div>`;
+  const q=_searchNorm(_capMatrizQ);
+  const colabs=q?colabsTodos.filter(c=>_searchNorm(c.nombre).includes(q)||_searchNorm(c.puesto||'').includes(q)):colabsTodos;
+  const toolbar=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <input type="text" placeholder="Buscar colaborador..." value="${_esc(_capMatrizQ)}" oninput="_capMatrizSetQ('${empId}',this.value)" style="width:260px;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+    <button id="btn-cap-col-vis" class="btn btn-ghost btn-sm" onclick="openCapColPanel('${empId}')"><i class="fa fa-columns"></i> Columnas</button>
+  </div>`;
+  if(!colabs.length) return `${toolbar}<div style="text-align:center;padding:40px;color:var(--text3)">Sin colaboradores que coincidan.</div>`;
   const matriz={};
   (DB.capacitacionMatriz||[]).filter(m=>m.empresa_id===empId).forEach(m=>{ matriz[m.colaborador_id+'|'+m.curso_id]=m; });
   const hoy=new Date().toISOString().slice(0,10);
@@ -6739,8 +6771,10 @@ function _capMatrizHtml(empId){
       </td>${cells}</tr>`;
   }).join('');
   const headCols=cursos.map(curso=>`<th style="min-width:150px;max-width:150px;white-space:normal" title="${_esc(curso.nombre||'')}">${_esc(curso.nombre||'')}</th>`).join('');
-  return `<div style="font-size:11px;color:var(--text3);margin-bottom:8px">Da clic en una celda para asignar el curso: periodicidad, fecha programada y fecha real. La próxima fecha en que le toca tomarlo se calcula sola.</div>
-    <div class="table-wrap" style="overflow-x:auto"><table>
+  _applyCapColVis(empId);
+  return `${toolbar}
+    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Da clic en una celda para asignar el curso: periodicidad, fecha programada y fecha real. La próxima fecha en que le toca tomarlo se calcula sola.</div>
+    <div class="table-wrap" id="cap-matriz-wrap" style="overflow-x:auto"><table>
       <thead><tr><th style="position:sticky;left:0;background:var(--surface2);z-index:1;min-width:180px">Colaborador</th>${headCols}</tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;

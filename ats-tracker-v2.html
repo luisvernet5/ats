@@ -10223,9 +10223,10 @@ function _openColPanelHelper(panelId, btnId, colDefs, visMap, toggleFn){
         ${label}
       </label>`).join('');
   document.body.appendChild(panel);
-  const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',closePanel,true);};
+  const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!==btnId)closePanel();};
-  setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',closePanel,true);},0);
+  const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};
+  setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',onScroll,true);},0);
 }
 
 function openCandColPanel(){ _openColPanelHelper('cand-col-panel','btn-cand-col-vis',_candColDefs,_candColVis,'toggleCandCol'); }
@@ -10316,9 +10317,10 @@ function openEDColPanel(){
         ${label}
       </label>`).join('');
   document.body.appendChild(panel);
-  const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',closePanel,true);};
+  const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!=='btn-ed-col-vis')closePanel();};
-  setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',closePanel,true);},0);
+  const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};
+  setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',onScroll,true);},0);
 }
 
 function toggleVacResumenPanel(empId){
@@ -14354,7 +14356,7 @@ function _mfOpen(id,e){
   document.body.appendChild(panel);
   const closePanel=()=>{ panel.remove(); document.removeEventListener('mousedown',onMouseDown); window.removeEventListener('scroll',onScroll,true); };
   const onMouseDown=ev=>{ if(!panel.contains(ev.target)&&ev.target.id!=='btn-'+id) closePanel(); };
-  const onScroll=ev=>{ if(!panel.contains(ev.target)) closePanel(); };
+  const onScroll=ev=>{ if(ev.target instanceof Node&&panel.contains(ev.target))return; closePanel(); };
   setTimeout(()=>{ document.addEventListener('mousedown',onMouseDown); window.addEventListener('scroll',onScroll,true); },0);
 }
 

@@ -8491,6 +8491,7 @@ function abrirActaDisciplinaModal(empId,actaId=null){
     </div>
     <div class="sep" style="margin-top:0">I — Datos generales</div>
     <div class="fg"><label>Colaborador</label>
+      <input type="text" id="disc-colaborador-buscar" placeholder="Buscar colaborador..." oninput="_discFiltrarColabSelect(this.value)" style="margin-bottom:6px">
       <select id="disc-colaborador">
         <option value="">Seleccionar...</option>
         ${colabs.map(c=>`<option value="${c.id}" ${acta?.colaborador_id===c.id?'selected':''}>${_esc(c.nombre)} — ${_esc(c.puesto||'Sin puesto')}</option>`).join('')}
@@ -8543,6 +8544,16 @@ function abrirActaDisciplinaModal(empId,actaId=null){
     </div>
   </div>`;
   document.body.appendChild(modal);
+}
+
+function _discFiltrarColabSelect(q){
+  const sel=document.getElementById('disc-colaborador');
+  if(!sel) return;
+  const qn=_searchNorm(q);
+  [...sel.options].forEach(opt=>{
+    if(!opt.value){ opt.style.display=''; return; }
+    opt.style.display=(!qn||_searchNorm(opt.textContent).includes(qn))?'':'none';
+  });
 }
 
 async function _discGuardarActa(empId,actaId){

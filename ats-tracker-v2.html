@@ -7869,8 +7869,8 @@ function _indRenderEmpresa(empId){
       <button id="indtab-acciones" class="btn btn-sm ${_indTab==='acciones'?'btn-primary':'btn-ghost'}" onclick="indSetTab('acciones')"><i class="fa fa-list-check"></i> Acciones</button>
       <button id="indtab-control" class="btn btn-sm ${_indTab==='control'?'btn-primary':'btn-ghost'}" onclick="indSetTab('control')"><i class="fa fa-id-card-clip"></i> Control de inducción</button>
       <div style="display:flex;gap:8px;margin-left:auto;align-items:center">
-        <div id="ind-control-search-wrap" style="display:${_indTab==='control'?'':'none'}"></div>
         <div id="wrap-ind-flt-proyecto" style="flex-shrink:0;display:${_indTab==='control'?'':'none'}"><button id="btn-ind-flt-proyecto" onclick="_mfOpen('ind-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-ind-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
+        <div id="ind-control-search-wrap" style="display:${_indTab==='control'?'':'none'}"></div>
       </div>
     </div>
     <div id="ind-panel-documentacion" style="display:${_indTab==='documentacion'?'':'none'}">
@@ -18967,8 +18967,8 @@ function _expRenderDetalle(empId){
       ${emp.logo?`<img src="${emp.logo}" style="height:32px;object-fit:contain;border-radius:4px">`:`<div style="width:32px;height:32px;border-radius:8px;background:${color}22;display:flex;align-items:center;justify-content:center"><i class="fa fa-building" style="color:${color}"></i></div>`}
       <span style="font-size:16px;font-weight:700">${_esc(emp.nombre||'')}</span>
       <span style="flex:1"></span>
-      <input type="text" placeholder="Buscar nombre, puesto o número..." value="${_esc(_expQ)}" oninput="_expQ=this.value;_expSearchDebounce('${empId}')" style="width:260px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
       <div id="wrap-exp-flt-proyecto" style="flex-shrink:0"><button id="btn-exp-flt-proyecto" onclick="_mfOpen('exp-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-exp-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
+      <input type="text" placeholder="Buscar nombre, puesto o número..." value="${_esc(_expQ)}" oninput="_expQ=this.value;_expSearchDebounce('${empId}')" style="width:260px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
       <button class="btn btn-ghost btn-sm" onclick="abrirPersonalizarCategoriasExpediente('${empId}')" title="Elegir qué documentos aplican para esta empresa"><i class="fa fa-list-check"></i> Personalizar categorías</button>
     </div>
     <div class="table-wrap"><table>

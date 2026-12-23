@@ -10202,7 +10202,7 @@ function toggleCandCol(key){
 }
 function _openColPanelHelper(panelId, btnId, colDefs, visMap, toggleFn){
   const existing=document.getElementById(panelId);
-  if(existing){existing.remove();return;}
+  if(existing){ (existing._closePanel||(()=>existing.remove()))(); return; }
   const btn=document.getElementById(btnId);
   if(!btn)return;
   const rect=btn.getBoundingClientRect();
@@ -10245,7 +10245,9 @@ function _openColPanelHelper(panelId, btnId, colDefs, visMap, toggleFn){
   itemCbs.forEach(cb=>{
     cb.addEventListener('change',()=>{ allCb.checked=colDefs.every(({key})=>visMap[key]!==false); });
   });
+  panel.addEventListener('mousedown',e=>e.stopPropagation());
   const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
+  panel._closePanel=closePanel;
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!==btnId)closePanel();};
   const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};
   setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',onScroll,true);},0);
@@ -10318,7 +10320,7 @@ function openCtColPanel(){ _openColPanelHelper('ct-col-panel','btn-ct-col-vis',_
 
 function openEDColPanel(){
   const existing=document.getElementById('ed-col-panel');
-  if(existing){existing.remove();return;}
+  if(existing){ (existing._closePanel||(()=>existing.remove()))(); return; }
   const btn=document.getElementById('btn-ed-col-vis');
   if(!btn)return;
   const rect=btn.getBoundingClientRect();
@@ -10359,7 +10361,9 @@ function openEDColPanel(){
   edItemCbs.forEach(cb=>{
     cb.addEventListener('change',()=>{ edAllCb.checked=_edColDefs.every(({key})=>_edColVis[key]!==false); });
   });
+  panel.addEventListener('mousedown',e=>e.stopPropagation());
   const closePanel=()=>{panel.remove();document.removeEventListener('mousedown',onDown);window.removeEventListener('scroll',onScroll,true);};
+  panel._closePanel=closePanel;
   const onDown=e=>{if(!panel.contains(e.target)&&e.target.id!=='btn-ed-col-vis')closePanel();};
   const onScroll=e=>{if(e.target instanceof Node&&panel.contains(e.target))return;closePanel();};
   setTimeout(()=>{document.addEventListener('mousedown',onDown);window.addEventListener('scroll',onScroll,true);},0);

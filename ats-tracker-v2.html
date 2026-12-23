@@ -19707,7 +19707,7 @@ function handleImportColabFile(e,empId){
       _impColabRows=[];
       // Colaboradores activos ya existentes en esta empresa, para detectar repetidos
       const existentes=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja');
-      const vistosCurp=new Set(), vistosNum=new Set(), vistosNombre=new Set();
+      const vistosCurp=new Set(), vistosNombre=new Set();
       const duplicadosDetectados=[];
       for(let i=1;i<raw.length;i++){
         const r=raw[i];
@@ -19733,17 +19733,12 @@ function handleImportColabFile(e,empId){
           if(existentes.some(c=>(c.curp||'').toUpperCase()===curpImp)) dupMsg='Ya existe en la base (mismo CURP)';
           else if(vistosCurp.has(curpImp)) dupMsg='CURP repetido en el archivo';
         }
-        if(!dupMsg&&numImp){
-          if(existentes.some(c=>String(c.numero_colaborador||'').trim()===numImp)) dupMsg='Ya existe en la base (mismo número de colaborador)';
-          else if(vistosNum.has(numImp)) dupMsg='Número de colaborador repetido en el archivo';
-        }
         if(!dupMsg&&nombreNorm){
           if(existentes.some(c=>_searchNorm(c.nombre)===nombreNorm)) dupMsg='Ya existe en la base (mismo nombre)';
           else if(vistosNombre.has(nombreNorm)) dupMsg='Nombre repetido en el archivo';
         }
         if(dupMsg){ errors.push(dupMsg); duplicadosDetectados.push(nombre||`Fila ${i+1}`); }
         if(curpImp) vistosCurp.add(curpImp);
-        if(numImp) vistosNum.add(numImp);
         if(nombreNorm) vistosNombre.add(nombreNorm);
         const estadoRaw=get(colIdx.estado);
         const estado=/baja/i.test(estadoRaw)?'Baja':'Activo';

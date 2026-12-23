@@ -8480,6 +8480,11 @@ function abrirActaDisciplinaModal(empId,actaId=null){
   const acta=actaId?_discActasCache.find(a=>a.id===actaId):null;
   const emp=DB.empresas.find(e=>e.id===empId)||{};
   const colabs=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
+  _discColabListaActual=colabs;
+  _discColabQ='';
+  const colabSel=acta?colabs.find(c=>c.id===acta.colaborador_id):null;
+  const colabSelLabel=colabSel?`${colabSel.nombre} — ${colabSel.puesto||'Sin puesto'}`:'';
+  _discColabCerrarLista();
   document.getElementById('modal-disc-acta')?.remove();
   const modal=document.createElement('div');
   modal.id='modal-disc-acta';
@@ -8487,15 +8492,13 @@ function abrirActaDisciplinaModal(empId,actaId=null){
   modal.innerHTML=`<div style="background:var(--surface);border-radius:12px;width:640px;max-width:96vw;padding:24px;box-shadow:0 8px 32px #0004;max-height:92vh;overflow-y:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
       <div style="font-weight:700;font-size:15px">${acta?'Editar':'Nueva'} acta administrativa</div>
-      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('modal-disc-acta').remove()"><i class="fa fa-times"></i></button>
+      <button class="btn btn-ghost btn-sm" onclick="_discColabCerrarLista();document.getElementById('modal-disc-acta').remove()"><i class="fa fa-times"></i></button>
     </div>
     <div class="sep" style="margin-top:0">I — Datos generales</div>
-    <div class="fg"><label>Colaborador</label>
-      <input type="text" id="disc-colaborador-buscar" placeholder="Buscar colaborador..." oninput="_discFiltrarColabSelect(this.value)" style="margin-bottom:6px">
-      <select id="disc-colaborador">
-        <option value="">Seleccionar...</option>
-        ${colabs.map(c=>`<option value="${c.id}" ${acta?.colaborador_id===c.id?'selected':''}>${_esc(c.nombre)} — ${_esc(c.puesto||'Sin puesto')}</option>`).join('')}
-      </select>
+    <div class="fg" id="disc-colaborador-wrap" style="position:relative">
+      <label>Colaborador</label>
+      <input type="text" id="disc-colaborador-input" placeholder="Buscar colaborador..." autocomplete="off" value="${_esc(colabSelLabel)}" oninput="_discColabBuscar(this.value)" onfocus="_discColabAbrirLista()">
+      <input type="hidden" id="disc-colaborador" value="${acta?.colaborador_id||''}">
     </div>
     <div class="fr">
       <div class="fg"><label>Lugar de elaboración</label><input type="text" id="disc-lugar-elab" value="${_esc(acta?.lugar_elaboracion||emp.dir||'')}" placeholder="Ej. Puebla, Puebla"></div>
@@ -8536,9 +8539,9 @@ function abrirActaDisciplinaModal(empId,actaId=null){
     </label>
 
     <div style="display:flex;justify-content:${acta?'space-between':'flex-end'};gap:8px;margin-top:18px">
-      ${acta?`<button class="btn btn-ghost" style="color:#e5484d" onclick="_discEliminarActa('${acta.id}');document.getElementById('modal-disc-acta').remove()"><i class="fa fa-trash"></i> Eliminar</button>`:''}
+      ${acta?`<button class="btn btn-ghost" style="color:#e5484d" onclick="_discColabCerrarLista();_discEliminarActa('${acta.id}');document.getElementById('modal-disc-acta').remove()"><i class="fa fa-trash"></i> Eliminar</button>`:''}
       <div style="display:flex;gap:8px">
-        <button class="btn btn-ghost" onclick="document.getElementById('modal-disc-acta').remove()">Cancelar</button>
+        <button class="btn btn-ghost" onclick="_discColabCerrarLista();document.getElementById('modal-disc-acta').remove()">Cancelar</button>
         <button class="btn btn-primary" onclick="_discGuardarActa('${empId}','${actaId||''}')"><i class="fa fa-save"></i> Guardar</button>
       </div>
     </div>
@@ -8546,14 +8549,53 @@ function abrirActaDisciplinaModal(empId,actaId=null){
   document.body.appendChild(modal);
 }
 
-function _discFiltrarColabSelect(q){
-  const sel=document.getElementById('disc-colaborador');
-  if(!sel) return;
-  const qn=_searchNorm(q);
-  [...sel.options].forEach(opt=>{
-    if(!opt.value){ opt.style.display=''; return; }
-    opt.style.display=(!qn||_searchNorm(opt.textContent).includes(qn))?'':'none';
-  });
+let _discColabListaActual=[];
+let _discColabQ='';
+let _discColabCloseHandler=null;
+
+function _discColabEtiqueta(c){ return `${c.nombre} — ${c.puesto||'Sin puesto'}`; }
+
+function _discColabRenderLista(){
+  const wrap=document.getElementById('disc-colaborador-wrap'); if(!wrap) return;
+  let panel=document.getElementById('disc-colaborador-panel');
+  if(!panel){
+    panel=document.createElement('div');
+    panel.id='disc-colaborador-panel';
+    panel.style.cssText='position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border2);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.15);z-index:50;max-height:220px;overflow-y:auto;margin-top:4px';
+    wrap.appendChild(panel);
+  }
+  const qn=_searchNorm(_discColabQ||'');
+  const filtrados=qn?_discColabListaActual.filter(c=>_searchNorm(_discColabEtiqueta(c)).includes(qn)):_discColabListaActual;
+  panel.innerHTML=filtrados.length?filtrados.map(c=>`
+    <div onclick="_discColabSeleccionar('${c.id}')" style="padding:8px 12px;cursor:pointer;font-size:13px" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">${_esc(_discColabEtiqueta(c))}</div>
+  `).join(''):`<div style="padding:10px 12px;color:var(--text3);font-size:13px">Sin resultados</div>`;
+}
+
+function _discColabBuscar(q){ _discColabQ=q; _discColabRenderLista(); }
+
+function _discColabAbrirLista(){
+  const selId=document.getElementById('disc-colaborador')?.value;
+  const seleccionado=_discColabListaActual.find(c=>c.id===selId);
+  const textoActual=document.getElementById('disc-colaborador-input')?.value||'';
+  _discColabQ=(seleccionado&&textoActual===_discColabEtiqueta(seleccionado))?'':textoActual;
+  _discColabRenderLista();
+  if(_discColabCloseHandler) return;
+  const wrap=document.getElementById('disc-colaborador-wrap');
+  const onDown=e=>{ if(!wrap.contains(e.target)) _discColabCerrarLista(); };
+  setTimeout(()=>document.addEventListener('mousedown',onDown),0);
+  _discColabCloseHandler=onDown;
+}
+
+function _discColabCerrarLista(){
+  document.getElementById('disc-colaborador-panel')?.remove();
+  if(_discColabCloseHandler){ document.removeEventListener('mousedown',_discColabCloseHandler); _discColabCloseHandler=null; }
+}
+
+function _discColabSeleccionar(colabId){
+  const c=_discColabListaActual.find(x=>x.id===colabId);
+  document.getElementById('disc-colaborador').value=colabId;
+  document.getElementById('disc-colaborador-input').value=c?_discColabEtiqueta(c):'';
+  _discColabCerrarLista();
 }
 
 async function _discGuardarActa(empId,actaId){
@@ -8587,6 +8629,7 @@ async function _discGuardarActa(empId,actaId){
     if(idx>=0) _discActasCache[idx]=registro; else _discActasCache.push(registro);
     const colabNombre=_discColabNombre(colaborador_id);
     await logActivity(actaId?'Editar acta administrativa':'Nueva acta administrativa','disciplina_actas',registro.id,`${colabNombre} — ${motivo}`);
+    _discColabCerrarLista();
     document.getElementById('modal-disc-acta')?.remove();
     showToast('Acta guardada ✓');
     _discRenderEmpresa(empId);

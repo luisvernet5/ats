@@ -19676,6 +19676,14 @@ function abrirImportColaboradoresModal(empId){
   document.body.appendChild(modal);
 }
 
+function _normalizarRazonSocial(val,razones){
+  if(!val||!razones||!razones.length) return val;
+  const norm=s=>_searchNorm(s).replace(/[.,]/g,'').replace(/\s+/g,' ').trim();
+  const valNorm=norm(val);
+  let match=razones.find(r=>norm(r)===valNorm);
+  if(!match) match=razones.find(r=>norm(r).startsWith(valNorm)||norm(r).includes(valNorm));
+  return match||val;
+}
 let _impColabRows=[];
 function handleImportColabFile(e,empId){
   const file=e.target?.files?.[0];
@@ -19747,7 +19755,7 @@ function handleImportColabFile(e,empId){
         _impColabRows.push({
           _row:i+1,_errors:errors,_curpOk:curpOk,_rfcOk:rfcOk,_nssOk:nssOk,_dup:!!dupMsg,
           numero_colaborador:numImp||null,
-          nombre, puesto:get(colIdx.puesto)||null, proyecto:get(colIdx.proyecto)||null, departamento:get(colIdx.departamento)||null, razon_social:get(colIdx.razon_social)||null,
+          nombre, puesto:get(colIdx.puesto)||null, proyecto:get(colIdx.proyecto)||null, departamento:get(colIdx.departamento)||null, razon_social:_normalizarRazonSocial(get(colIdx.razon_social),emp.razones_sociales)||null,
           fecha_ingreso:normFecha(r[colIdx.fecha_ingreso])||null, estado,
           salario_mensual:get(colIdx.salario_mensual)||null, talla_uniforme:get(colIdx.talla_uniforme)||null,
           telefono:get(colIdx.telefono)||null, correo:get(colIdx.correo)||null,

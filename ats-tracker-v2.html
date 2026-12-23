@@ -7769,6 +7769,8 @@ async function indSetTab(tab){
   });
   const searchWrap=document.getElementById('ind-control-search-wrap');
   if(searchWrap) searchWrap.style.display=tab==='control'?'':'none';
+  const proyWrap=document.getElementById('wrap-ind-flt-proyecto');
+  if(proyWrap) proyWrap.style.display=tab==='control'?'':'none';
   if(tab==='acciones'||tab==='control'){
     if(!_indAccionesLoaded){
       await _indCargarAcciones(_indOpenEmpId);
@@ -7866,7 +7868,10 @@ function _indRenderEmpresa(empId){
       <button id="indtab-documentacion" class="btn btn-sm ${_indTab==='documentacion'?'btn-primary':'btn-ghost'}" onclick="indSetTab('documentacion')"><i class="fa fa-folder-open"></i> Documentación</button>
       <button id="indtab-acciones" class="btn btn-sm ${_indTab==='acciones'?'btn-primary':'btn-ghost'}" onclick="indSetTab('acciones')"><i class="fa fa-list-check"></i> Acciones</button>
       <button id="indtab-control" class="btn btn-sm ${_indTab==='control'?'btn-primary':'btn-ghost'}" onclick="indSetTab('control')"><i class="fa fa-id-card-clip"></i> Control de inducción</button>
-      <div id="ind-control-search-wrap" style="margin-left:auto;display:${_indTab==='control'?'':'none'}"></div>
+      <div style="display:flex;gap:8px;margin-left:auto;align-items:center">
+        <div id="ind-control-search-wrap" style="display:${_indTab==='control'?'':'none'}"></div>
+        <div id="wrap-ind-flt-proyecto" style="flex-shrink:0;display:${_indTab==='control'?'':'none'}"><button id="btn-ind-flt-proyecto" onclick="_mfOpen('ind-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-ind-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
+      </div>
     </div>
     <div id="ind-panel-documentacion" style="display:${_indTab==='documentacion'?'':'none'}">
       <div class="sec-title">Documentación de inducción</div>
@@ -8065,17 +8070,22 @@ function _indRenderControlPanel(){
   const panel=document.getElementById('ind-panel-control'); if(!panel) return;
   const searchWrap=document.getElementById('ind-control-search-wrap');
   const empId=_indOpenEmpId;
+  const emp=DB.empresas.find(e=>e.id===empId)||{};
+  const proyWrap=document.getElementById('wrap-ind-flt-proyecto');
   if(_indControlColabId){
     if(searchWrap) searchWrap.innerHTML='';
+    if(proyWrap) proyWrap.style.display='none';
     _indRenderControlDetalle(panel,empId,_indControlColabId);
     return;
   }
   if(searchWrap){
     searchWrap.innerHTML=`<input type="text" placeholder="Buscar colaborador..." value="${_esc(_indControlQ)}" oninput="_indControlFiltrar(this.value)" style="width:260px;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">`;
   }
+  if(proyWrap) proyWrap.style.display='';
   const colabs=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId&&c.estado!=='Baja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
   const q=_searchNorm(_indControlQ);
-  const filtrados=q?colabs.filter(c=>_searchNorm(c.nombre).includes(q)||_searchNorm(c.puesto||'').includes(q)):colabs;
+  let filtrados=q?colabs.filter(c=>_searchNorm(c.nombre).includes(q)||_searchNorm(c.puesto||'').includes(q)):colabs;
+  const mfProy=_mfGet('ind-flt-proyecto'); if(mfProy) filtrados=filtrados.filter(c=>mfProy.has(c.proyecto||''));
   const estatusMap={};
   _indEstatusCache.forEach(e=>{ if(e.completado) estatusMap[e.colaborador_id]=(estatusMap[e.colaborador_id]||0)+1; });
   const totalAcciones=_indAccionesCache.length;
@@ -8086,13 +8096,14 @@ function _indRenderControlPanel(){
       <div style="width:36px;height:36px;border-radius:50%;background:var(--accent)22;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:600;flex-shrink:0">${(c.nombre||'?')[0].toUpperCase()}</div>
       <div style="flex:1;min-width:0">
         <div style="font-weight:600;font-size:13px">${_esc(c.nombre||'')}</div>
-        <div style="font-size:11px;color:var(--text3)">${_esc(c.puesto||'Sin puesto')}</div>
+        <div style="font-size:11px;color:var(--text3)">${_esc(c.puesto||'Sin puesto')}${c.proyecto?' · '+_esc(c.proyecto):''}</div>
       </div>
       ${totalAcciones>0?`<span style="font-size:11px;font-weight:600;color:${completo?'var(--green)':'var(--text3)'};background:${completo?'var(--green)18':'var(--surface2)'};padding:4px 10px;border-radius:20px;white-space:nowrap">${hechas}/${totalAcciones} completadas</span>`:''}
       <i class="fa fa-chevron-right" style="color:var(--text3);font-size:12px"></i>
     </div>`;
   }).join('');
   panel.innerHTML=`<div>${rows||'<div style="text-align:center;padding:40px;color:var(--text3)">Sin colaboradores que coincidan.</div>'}</div>`;
+  _mfPopulate('ind-flt-proyecto',(emp.proyectos||[]).map(p=>({value:p,label:p})),'Todos los proyectos');
 }
 
 function _indRenderControlDetalle(panel,empId,colabId){
@@ -14561,6 +14572,8 @@ function _mfOnChange(id){
   else if(id==='procpe-proy'||id==='procpe-dep') _procpeRenderTabla(_procEmpId);
   else if(id==='usr-flt-rol'||id==='usr-flt-emp') _usrRenderTabla();
   else if(id.startsWith('pers-flt-')) _persRenderDetalle(_persOpenEmpId);
+  else if(id==='exp-flt-proyecto') _expRenderDetalle(_expOpenEmpId);
+  else if(id==='ind-flt-proyecto') _indRenderControlPanel();
   else if(id.startsWith('n035-flt-')) n035AplicarFiltroTabla(id);
   else if(id==='pe-flt-empresa'){renderPEProcesos();renderPERespuestas();}
   else if(id==='pe-resp-flt-proceso') renderPERespuestas();
@@ -18914,6 +18927,7 @@ function _expColabList(empId){
   const q=_searchNorm(_expQ.trim());
   let list=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId);
   if(q) list=list.filter(c=>_searchNorm(c.nombre).includes(q)||_searchNorm(c.puesto).includes(q)||_searchNorm(c.numero_colaborador).includes(q));
+  const mfProy=_mfGet('exp-flt-proyecto'); if(mfProy) list=list.filter(c=>mfProy.has(c.proyecto||''));
   return list.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
 }
 function _expSearchDebounce(empId){clearTimeout(_expSearchTimer);_expSearchTimer=setTimeout(()=>_expRenderDetalle(empId),220);}
@@ -18940,7 +18954,7 @@ function _expRenderDetalle(empId){
       <td style="text-align:center;font-size:12px;color:var(--text3);font-family:var(--mono);width:36px">${i+1}</td>
       <td class="td-p" style="min-width:180px">
         <div style="font-weight:600;font-size:13px">${_esc(c.nombre||'—')}</div>
-        <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px">${_esc(c.puesto||'Sin puesto')}${c.numero_colaborador?' · #'+_esc(c.numero_colaborador):''} · ${nSubidos}/${categorias.length} docs <span class="badge ${pctBadge}">${pct}%</span></div>
+        <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px">${_esc(c.puesto||'Sin puesto')}${c.proyecto?' · '+_esc(c.proyecto):''}${c.numero_colaborador?' · #'+_esc(c.numero_colaborador):''} · ${nSubidos}/${categorias.length} docs <span class="badge ${pctBadge}">${pct}%</span></div>
       </td>
       <td><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${iconos}</div></td>
       <td style="text-align:center;width:44px"><button type="button" class="btn btn-ghost btn-sm" style="padding:6px 8px" title="Descargar expediente completo en un solo PDF" ${nSubidos?'':'disabled'} onclick="event.stopPropagation();descargarExpedienteCompleto('${c.id}','${empId}')"><i class="fa fa-file-pdf" style="color:${nSubidos?'#ef4444':'#9ca3af'}"></i></button></td>
@@ -18954,6 +18968,7 @@ function _expRenderDetalle(empId){
       <span style="font-size:16px;font-weight:700">${_esc(emp.nombre||'')}</span>
       <span style="flex:1"></span>
       <input type="text" placeholder="Buscar nombre, puesto o número..." value="${_esc(_expQ)}" oninput="_expQ=this.value;_expSearchDebounce('${empId}')" style="width:260px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+      <div id="wrap-exp-flt-proyecto" style="flex-shrink:0"><button id="btn-exp-flt-proyecto" onclick="_mfOpen('exp-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-exp-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
       <button class="btn btn-ghost btn-sm" onclick="abrirPersonalizarCategoriasExpediente('${empId}')" title="Elegir qué documentos aplican para esta empresa"><i class="fa fa-list-check"></i> Personalizar categorías</button>
     </div>
     <div class="table-wrap"><table>
@@ -18961,6 +18976,7 @@ function _expRenderDetalle(empId){
       <tbody>${rows||'<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:32px">Sin colaboradores registrados en esta empresa. Agrégalos desde "Administrador de personal".</td></tr>'}</tbody>
     </table></div>
   </div>`;
+  _mfPopulate('exp-flt-proyecto',(emp.proyectos||[]).map(p=>({value:p,label:p})),'Todos los proyectos');
 }
 
 async function descargarExpedienteCompleto(colabId,empId){
@@ -19899,6 +19915,13 @@ function _normalizarRazonSocial(val,razones){
   if(!match) match=razones.find(r=>norm(r).startsWith(valNorm)||norm(r).includes(valNorm));
   return match||val;
 }
+function _normalizarProyecto(val,proyectos){
+  if(!val||!proyectos||!proyectos.length) return val;
+  const norm=s=>_searchNorm(s).trim();
+  const valNorm=norm(val);
+  const match=proyectos.find(p=>norm(p)===valNorm);
+  return match||val;
+}
 let _impColabRows=[];
 function handleImportColabFile(e,empId){
   const file=e.target?.files?.[0];
@@ -19970,7 +19993,7 @@ function handleImportColabFile(e,empId){
         _impColabRows.push({
           _row:i+1,_errors:errors,_curpOk:curpOk,_rfcOk:rfcOk,_nssOk:nssOk,_dup:!!dupMsg,
           numero_colaborador:numImp||null,
-          nombre, puesto:get(colIdx.puesto)||null, proyecto:get(colIdx.proyecto)||null, departamento:get(colIdx.departamento)||null, razon_social:_normalizarRazonSocial(get(colIdx.razon_social),emp.razones_sociales)||null,
+          nombre, puesto:get(colIdx.puesto)||null, proyecto:_normalizarProyecto(get(colIdx.proyecto),emp.proyectos)||null, departamento:get(colIdx.departamento)||null, razon_social:_normalizarRazonSocial(get(colIdx.razon_social),emp.razones_sociales)||null,
           fecha_ingreso:normFecha(r[colIdx.fecha_ingreso])||null, estado,
           salario_mensual:get(colIdx.salario_mensual)||null, talla_uniforme:get(colIdx.talla_uniforme)||null,
           telefono:get(colIdx.telefono)||null, correo:get(colIdx.correo)||null,

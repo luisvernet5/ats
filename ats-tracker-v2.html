@@ -18290,6 +18290,59 @@ function _persComparar(a,b,orden){
 function personalSetOrden(empId,orden){ _persOrden=orden; _persRenderDetalle(empId); }
 let _persFiltFechaDesde='',_persFiltFechaHasta='';
 
+/* ── Personal column visibility ─────────────────────────── */
+let _persColVis=JSON.parse(localStorage.getItem('pers_col_vis')||JSON.stringify({
+  salario_mensual:false, talla_uniforme:false, telefono:false, correo:false, fecha_nacimiento:false,
+  banco:false, cuenta:false, clabe:false, direccion:false,
+  contacto_emergencia_nombre:false, contacto_emergencia_telefono:false, notas:false,
+}));
+const _persColDefsBase=[
+  {key:'numero',       label:'Núm. empleado',       field:'numero_colaborador',             col:2},
+  {key:'curp',         label:'CURP',                 field:'curp',                            col:4},
+  {key:'rfc',          label:'RFC',                  field:'rfc',                             col:5},
+  {key:'nss',          label:'NSS',                  field:'nss',                             col:6},
+  {key:'departamento', label:'Departamento',         field:'departamento',                    col:7},
+  {key:'puesto',       label:'Puesto',               field:'puesto',                          col:8},
+  {key:'fecha_ingreso',label:'Fecha de alta',        field:'fecha_ingreso',                   col:9},
+  {key:'empresa',      label:'Empresa',              field:null,                              col:10},
+  {key:'razon_social', label:'Razón social',         field:'razon_social',                    col:11},
+  {key:'proyecto',     label:'Proyecto',             field:'proyecto',                        col:12},
+  {key:'estado',       label:'Estado',               field:'estado',                          col:13},
+  {key:'salario_mensual',               label:'Salario mensual',               field:'salario_mensual',               col:14},
+  {key:'talla_uniforme',                label:'Talla uniforme',                field:'talla_uniforme',                col:15},
+  {key:'telefono',                      label:'Teléfono',                      field:'telefono',                      col:16},
+  {key:'correo',                        label:'Correo',                        field:'correo',                        col:17},
+  {key:'fecha_nacimiento',              label:'Fecha nacimiento',              field:'fecha_nacimiento',              col:18},
+  {key:'banco',                         label:'Banco',                         field:'banco',                         col:19},
+  {key:'cuenta',                        label:'Número de cuenta',              field:'cuenta',                        col:20},
+  {key:'clabe',                         label:'CLABE',                         field:'clabe',                         col:21},
+  {key:'direccion',                     label:'Dirección',                     field:'direccion',                     col:22},
+  {key:'contacto_emergencia_nombre',    label:'Contacto emergencia - nombre',  field:'contacto_emergencia_nombre',    col:23},
+  {key:'contacto_emergencia_telefono',  label:'Contacto emergencia - teléfono',field:'contacto_emergencia_telefono',  col:24},
+  {key:'notas',                         label:'Notas',                        field:'notas',                         col:25},
+];
+function _persColDefs(empId){
+  const emp=DB.empresas.find(e=>e.id===empId)||{};
+  const camposCustom=emp.colab_campos_custom||[];
+  return [..._persColDefsBase, ...camposCustom.map((cf,i)=>({key:'custom_'+cf.key, label:cf.label, field:null, custom:cf.key, col:26+i}))];
+}
+function _applyPersColVis(empId){
+  let css='';
+  _persColDefs(empId).forEach(({key,col})=>{
+    if(_persColVis[key]===false)
+      css+=`#pers-table-wrap table th:nth-child(${col}),#pers-table-wrap table td:nth-child(${col}){display:none!important}`;
+  });
+  let s=document.getElementById('pers-col-vis-style');
+  if(!s){s=document.createElement('style');s.id='pers-col-vis-style';document.head.appendChild(s);}
+  s.textContent=css;
+}
+function togglePersCol(key){
+  _persColVis[key]=(_persColVis[key]===false)?true:false;
+  localStorage.setItem('pers_col_vis',JSON.stringify(_persColVis));
+  _applyPersColVis(_persOpenEmpId);
+}
+function openPersColPanel(empId){ _openColPanelHelper('pers-col-panel','btn-pers-col-vis',_persColDefs(empId),_persColVis,'togglePersCol'); }
+
 async function renderPersonal(){
   const page=document.getElementById('page-personal'); if(!page) return;
   if(!_persLoaded){
@@ -18380,6 +18433,18 @@ function _persRenderDetalle(empId){
     <td style="font-size:12px;color:var(--text2)">${_esc(c.razon_social||'—')}</td>
     <td style="font-size:12px;color:var(--text2)">${_esc(c.proyecto||'—')}</td>
     <td><span class="badge ${c.estado==='Baja'?'br':'bg'}">${_esc(c.estado||'Activo')}</span></td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.salario_mensual||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.talla_uniforme||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.telefono||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.correo||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${c.fecha_nacimiento?fmt(c.fecha_nacimiento):'—'}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.banco||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.cuenta||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.clabe||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.direccion||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.contacto_emergencia_nombre||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.contacto_emergencia_telefono||'—')}</td>
+    <td style="font-size:12px;color:var(--text2)">${_esc(c.notas||'—')}</td>
     ${camposCustom.map(cf=>`<td style="font-size:12px;color:var(--text2)">${_esc((c.campos_extra||{})[cf.key]||'—')}</td>`).join('')}
     <td style="text-align:right;white-space:nowrap">
       <button class="btn btn-ghost btn-sm" onclick="abrirColaboradorModal('${empId}','${c.id}')" title="Editar"><i class="fa fa-edit"></i></button>
@@ -18394,6 +18459,7 @@ function _persRenderDetalle(empId){
       <span style="flex:1;min-width:4px"></span>
       <button class="btn btn-ghost btn-sm" onclick="personalDescargarPlantilla('${empId}')"><i class="fa fa-download"></i> Plantilla</button>
       <button class="btn btn-ghost btn-sm" onclick="abrirImportColaboradoresModal('${empId}')"><i class="fa fa-upload"></i> Carga masiva</button>
+      <button id="btn-pers-col-vis" class="btn btn-ghost btn-sm" onclick="openPersColPanel('${empId}')"><i class="fa fa-columns"></i> Columnas</button>
       <button class="btn btn-green btn-sm" onclick="personalExportarExcel('${empId}')"><i class="fa fa-file-excel"></i> Exportar</button>
       <button class="btn btn-primary btn-sm" onclick="abrirColaboradorModal('${empId}')"><i class="fa fa-user-plus"></i> Agregar colaborador</button>
     </div>
@@ -18414,13 +18480,14 @@ function _persRenderDetalle(empId){
       <button class="btn ${_persOrden==='antiguos'?'btn-primary':'btn-ghost'} btn-sm" onclick="personalSetOrden('${empId}','antiguos')">Más antiguo primero</button>
       <button class="btn ${_persOrden==='recientes'?'btn-primary':'btn-ghost'} btn-sm" onclick="personalSetOrden('${empId}','recientes')">Más reciente primero</button>
     </div>
-    <div class="table-wrap"><table>
+    <div class="table-wrap" id="pers-table-wrap"><table>
       <thead><tr>
         <th style="width:36px;text-align:center">#</th><th>Núm. empleado</th><th>Nombre</th><th>CURP</th><th>RFC</th><th>NSS</th><th>Departamento</th><th>Puesto</th><th>Fecha de alta</th><th>Empresa</th><th>Razón social</th><th>Proyecto</th><th>Estado</th>
+        <th>Salario mensual</th><th>Talla uniforme</th><th>Teléfono</th><th>Correo</th><th>Fecha nacimiento</th><th>Banco</th><th>Número de cuenta</th><th>CLABE</th><th>Dirección</th><th>Contacto emergencia - nombre</th><th>Contacto emergencia - teléfono</th><th>Notas</th>
         ${camposCustom.map(cf=>`<th>${_esc(cf.label)}</th>`).join('')}
         <th></th>
       </tr></thead>
-      <tbody>${rows||`<tr><td colspan="${14+camposCustom.length}" style="text-align:center;color:var(--text3);padding:32px">Sin colaboradores registrados — agrega el primero</td></tr>`}</tbody>
+      <tbody>${rows||`<tr><td colspan="${26+camposCustom.length}" style="text-align:center;color:var(--text3);padding:32px">Sin colaboradores registrados — agrega el primero</td></tr>`}</tbody>
     </table></div>
     <div style="font-size:12px;color:var(--text3);padding:8px 0">Mostrando <strong>${lista.length}</strong> registros</div>
   </div>`;
@@ -18428,6 +18495,7 @@ function _persRenderDetalle(empId){
   _mfPopulate('pers-flt-proyecto',(emp.proyectos||[]).map(p=>({value:p,label:p})),'Todos los proyectos');
   _mfPopulate('pers-flt-depto',(emp.departamentos||[]).map(d=>({value:d,label:d})),'Todos los departamentos');
   _mfPopulate('pers-flt-estado',[{value:'Activo',label:'Activo'},{value:'Baja',label:'Baja'}],'Todos los estados');
+  _applyPersColVis(empId);
 }
 
 /* ============================================================
@@ -19602,19 +19670,24 @@ function _personalCamposBase(){
 
 function personalExportarExcel(empId){
   const emp=DB.empresas.find(e=>e.id===empId)||{};
-  const camposCustom=emp.colab_campos_custom||[];
-  const base=_personalCamposBase();
-  const header=[...base.map(c=>c.label.replace('*','')),...camposCustom.map(cf=>cf.label)];
   const lista=(DB.colaboradores||[]).filter(c=>c.empresa_id===empId).sort((a,b)=>_persComparar(a,b,_persOrden));
   if(!lista.length){showToast('No hay colaboradores para exportar','err');return;}
-  const rows=lista.map(c=>[
-    ...base.map(cInfo=>{
-      const v=c[cInfo.field];
-      if((cInfo.field==='fecha_ingreso'||cInfo.field==='fecha_nacimiento')&&v) return fmt(v);
-      return v||'';
-    }),
-    ...camposCustom.map(cf=>(c.campos_extra||{})[cf.key]||'')
-  ]);
+  // Mismo orden y mismas columnas que la tabla en pantalla, respetando lo que el
+  // usuario tenga mostrado/oculto con el botón "Columnas" (Nombre siempre se exporta,
+  // igual que en la tabla, porque no es una columna que se pueda ocultar).
+  const cols=[
+    {key:'numero', label:'Número de colaborador', get:c=>c.numero_colaborador||''},
+    {key:'_nombre',label:'Nombre', get:c=>c.nombre||'', forzada:true},
+    ..._persColDefs(empId).filter(d=>d.key!=='numero').map(d=>({
+      key:d.key, label:d.label,
+      get: d.custom ? (c=>(c.campos_extra||{})[d.custom]||'')
+         : d.key==='empresa' ? (()=>emp.nombre||'')
+         : (c=>{ const v=c[d.field]; if((d.field==='fecha_ingreso'||d.field==='fecha_nacimiento')&&v) return fmt(v); return v||''; }),
+    })),
+  ];
+  const colsVisibles=cols.filter(c=>c.forzada||_persColVis[c.key]!==false);
+  const header=colsVisibles.map(c=>c.label);
+  const rows=lista.map(c=>colsVisibles.map(col=>col.get(c)));
   const wb=XLSX.utils.book_new();
   const ws=XLSX.utils.aoa_to_sheet([header,...rows]);
   ws['!cols']=header.map(()=>({wch:20}));

@@ -18284,8 +18284,8 @@ function _persComparar(a,b,orden){
     return (a.numero_colaborador||'').localeCompare(b.numero_colaborador||'','es',{numeric:true});
   }
   if(orden==='alfa') return (a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'});
-  if(orden==='recientes') return (b.id||'').localeCompare(a.id||'');
-  return (a.id||'').localeCompare(b.id||'');
+  if(orden==='recientes') return (b.fecha_ingreso||'').localeCompare(a.fecha_ingreso||'');
+  return (a.fecha_ingreso||'').localeCompare(b.fecha_ingreso||'');
 }
 function personalSetOrden(empId,orden){ _persOrden=orden; _persRenderDetalle(empId); }
 let _persFiltFechaDesde='',_persFiltFechaHasta='';

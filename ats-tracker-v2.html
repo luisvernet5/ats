@@ -5153,6 +5153,9 @@ async function contratosOpenEmpresa(empId){
   }
   await _contCargarDatosEmpresa(empId);
   renderContratos();
+  // Precarga el logo en segundo plano para que al dar clic en "Previsualizar"/"Generar
+  // PDF" ya esté listo y el navegador no bloquee la ventana emergente por la espera.
+  _ctCargarLogoEmpresa(empId);
 }
 function contratosBack(){_contOpenEmpId=null;renderContratos();}
 function contratosSetVista(empId,vista){ _contVista=vista; _contRenderEmpresa(empId); }
@@ -5868,6 +5871,13 @@ function abrirPlantillaContratoModal(empId,plantillaId){
         ${razones.map(r=>`<option value="${_esc(r)}" ${plantilla?.razon_social===r?'selected':''}>${_esc(r)}</option>`).join('')}
       </select></div>
     </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;cursor:pointer;margin:6px 0 4px">
+      <input type="checkbox" id="ct-plantilla-membrete-logo" onchange="document.getElementById('ct-plantilla-membrete-wrap').style.display=this.checked?'':'none'" ${plantilla?.membrete_logo?'checked':''}> Incluir el logo de la empresa en el encabezado de cada página
+    </label>
+    <div id="ct-plantilla-membrete-wrap" style="display:${plantilla?.membrete_logo?'':'none'};margin-bottom:10px">
+      <label style="font-size:12px;color:var(--text3)">Texto junto al logo (opcional — ej. domicilio y teléfono, una línea por renglón)</label>
+      <textarea id="ct-plantilla-membrete-texto" style="height:60px" placeholder="Ej. Calzada Ignacio Zaragoza No. 81&#10;Col. Adolfo López Mateos, CP 72240&#10;Puebla, Pue. — Tel. (222) 220 5190">${_esc(plantilla?.membrete_texto||'')}</textarea>
+    </div>
     <div style="font-size:12px;color:var(--text3);margin:6px 0 14px">Sube tu contrato en Word (.docx) para editarlo aquí, o escribe directamente. Coloca el cursor donde va un dato, elige el campo y da clic en Insertar.</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
       <button class="btn btn-ghost btn-sm" onclick="document.getElementById('ct-plantilla-docx').click()"><i class="fa fa-file-word"></i> Subir Word (.docx)</button>
@@ -6163,11 +6173,13 @@ async function guardarPlantillaContrato(){
   if(!nombre){showToast('Ponle un nombre a la plantilla','err');return;}
   const razon_social=document.getElementById('ct-plantilla-razon').value||null;
   const html=_rtGet('ct-plantilla-editor');
+  const membrete_logo=document.getElementById('ct-plantilla-membrete-logo')?.checked||false;
+  const membrete_texto=(document.getElementById('ct-plantilla-membrete-texto')?.value||'').trim();
   const emp=DB.empresas.find(e=>e.id===empId);
   if(!emp) return;
   emp.contrato_plantillas=_ctPlantillas(emp).slice();
   const idx=id?emp.contrato_plantillas.findIndex(p=>p.id===id):-1;
-  const registro={id:id||uid(),nombre,razon_social,html};
+  const registro={id:id||uid(),nombre,razon_social,html,membrete_logo,membrete_texto};
   if(idx>=0) emp.contrato_plantillas[idx]=registro; else emp.contrato_plantillas.push(registro);
   try{
     await saveRecord('empresas',emp);
@@ -6259,7 +6271,7 @@ function _ctResolverPlantilla(contrato,empId){
   }
   return plantillas.find(x=>!x.razon_social)||plantillas[0];
 }
-function _ctHtmlToPdfDoc(html){
+function _ctHtmlToPdfDoc(html,membrete){
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'p',unit:'mm',format:'letter'});
   const marginX=20,marginTop=20,marginBottom=20;
@@ -6268,7 +6280,29 @@ function _ctHtmlToPdfDoc(html){
   const lineH=6,paraGap=3,gapBuffer=0.6,transBuffer=0.4;
   doc.setFontSize(11);
   let y=marginTop;
-  const ensureRoom=(h)=>{ if(y+h>pageH-marginBottom){ doc.addPage(); y=marginTop; } };
+  // Membrete: logo de la empresa (y, opcionalmente, un texto corto a la derecha, ej.
+  // domicilio/teléfono) repetido al inicio de cada página, igual que en el documento
+  // original que se usó como referencia para la plantilla.
+  function dibujarMembrete(){
+    if(!membrete||!membrete.dataUrl) return;
+    const logoW=42;
+    const logoH=logoW/(membrete.ratio||3);
+    let textoH=0;
+    try{ doc.addImage(membrete.dataUrl,'PNG',marginX,y,logoW,logoH); }catch(e){ console.warn('No se pudo insertar el logo en el PDF:',e.message); }
+    if(membrete.texto){
+      const lineasTexto=membrete.texto.split('\n').map(l=>l.trim()).filter(Boolean);
+      doc.setFontSize(8.5);
+      doc.setTextColor(90,90,100);
+      let ty=y+4;
+      lineasTexto.forEach(linea=>{ doc.text(linea,marginX+maxW,ty,{align:'right'}); ty+=4; });
+      textoH=lineasTexto.length*4+4;
+      doc.setTextColor(0,0,0);
+      doc.setFontSize(11);
+    }
+    y+=Math.max(logoH,textoH)+8;
+  }
+  dibujarMembrete();
+  const ensureRoom=(h)=>{ if(y+h>pageH-marginBottom){ doc.addPage(); y=marginTop; dibujarMembrete(); } };
   const setFont=(b,i)=>doc.setFont('helvetica', b&&i?'bolditalic':b?'bold':i?'italic':'normal');
   const alignPropio=(el)=>el&&el.style&&el.style.textAlign;
   // Word suele marcar algunas cláusulas/títulos con estilo "Encabezado" y mammoth los
@@ -6454,26 +6488,54 @@ function _ctHtmlToPdfDoc(html){
   procesarNodo(tmp,'left');
   return doc;
 }
-function _ctGenerarDocPdf(contrato,empId){
+// Carga el logo de la empresa una sola vez (se reutiliza para todos los contratos que la
+// pidan) y lo convierte a data URL, que es lo que jsPDF necesita para poder insertarlo.
+let _ctLogoCache={};
+function _ctCargarLogoEmpresa(empId){
+  if(_ctLogoCache[empId]) return _ctLogoCache[empId];
+  const emp=DB.empresas.find(e=>e.id===empId)||{};
+  if(!emp.logo) return _ctLogoCache[empId]=Promise.resolve(null);
+  const p=new Promise(resolve=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{
+      try{
+        const canvas=document.createElement('canvas');
+        canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
+        canvas.getContext('2d').drawImage(img,0,0);
+        resolve({dataUrl:canvas.toDataURL('image/png'),ratio:img.naturalWidth/img.naturalHeight});
+      }catch(e){ console.warn('No se pudo preparar el logo para el PDF:',e.message); resolve(null); }
+    };
+    img.onerror=()=>resolve(null);
+    img.src=emp.logo;
+  });
+  return _ctLogoCache[empId]=p;
+}
+async function _ctGenerarDocPdf(contrato,empId){
   if(!window.jspdf){showToast('jsPDF no disponible','err');return null;}
   const plantilla=_ctResolverPlantilla(contrato,empId);
   if(!plantilla){ showToast('Primero crea una plantilla de contrato para esta empresa','err'); return null; }
   const ctx=_ctContextoContrato(contrato,empId);
   const merged=_ctReemplazarPlantilla(plantilla.html,ctx);
-  return _ctHtmlToPdfDoc(merged);
+  let membrete=null;
+  if(plantilla.membrete_logo){
+    const logo=await _ctCargarLogoEmpresa(empId);
+    if(logo) membrete={dataUrl:logo.dataUrl,ratio:logo.ratio,texto:plantilla.membrete_texto||''};
+  }
+  return _ctHtmlToPdfDoc(merged,membrete);
 }
-function generarContratoPDF(contratoId,empId){
+async function generarContratoPDF(contratoId,empId){
   const contrato=(DB.contratos||[]).find(c=>c.id===contratoId);
   if(!contrato) return;
-  const doc=_ctGenerarDocPdf(contrato,empId);
+  const doc=await _ctGenerarDocPdf(contrato,empId);
   if(!doc) return;
   const colab=(DB.colaboradores||[]).find(c=>c.id===contrato.colaborador_id)||{};
   doc.save(`Contrato_${(colab.nombre||'colaborador').replace(/[^a-zA-Z0-9]/g,'_')}.pdf`);
 }
-function previsualizarContratoPDF(contratoId,empId){
+async function previsualizarContratoPDF(contratoId,empId){
   const contrato=(DB.contratos||[]).find(c=>c.id===contratoId);
   if(!contrato) return;
-  const doc=_ctGenerarDocPdf(contrato,empId);
+  const doc=await _ctGenerarDocPdf(contrato,empId);
   if(!doc) return;
   window.open(doc.output('bloburl'),'_blank');
 }
@@ -6486,13 +6548,13 @@ async function generarContratosPDFZip(empId){
   showToast('Generando contratos...');
   const zip=new JSZip();
   let n=0;
-  lista.forEach(contrato=>{
-    const doc=_ctGenerarDocPdf(contrato,empId);
-    if(!doc) return;
+  for(const contrato of lista){
+    const doc=await _ctGenerarDocPdf(contrato,empId);
+    if(!doc) continue;
     const colab=(DB.colaboradores||[]).find(c=>c.id===contrato.colaborador_id)||{};
     zip.file(`Contrato_${(colab.nombre||contrato.id).replace(/[^a-zA-Z0-9]/g,'_')}.pdf`,doc.output('blob'));
     n++;
-  });
+  }
   const content=await zip.generateAsync({type:'blob'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(content);

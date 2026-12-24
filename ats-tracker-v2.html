@@ -26672,6 +26672,27 @@ function renderNom035(){
       </div>
     </div>
 
+    <div class="modal-overlay" id="n035-modal-tabla-respuestas">
+      <div class="modal" style="width:1400px;max-width:96vw;max-height:92vh;overflow-y:auto">
+        <div class="mh">
+          <div>
+            <div style="font-size:10px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Cuestionario I · NOM-035</div>
+            <h3 style="font-size:16px">Tabla de respuestas generales</h3>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="xbtn" onclick="closeModal('n035-modal-tabla-respuestas')">✕</button>
+          </div>
+        </div>
+        <div class="mb">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <input type="text" id="n035-tr-buscar" placeholder="Buscar nombre, empresa o departamento..." oninput="n035FiltrarTablaRespuestas(this.value)" style="min-width:240px;flex:1">
+            <button class="btn btn-ghost btn-sm" onclick="openN035ColRespPanel()" id="btn-n035-col-resp"><i class="fa fa-table-columns"></i> Columnas</button>
+          </div>
+          <div id="n035-tr-wrap"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="n035-dash-overlay n035-hidden" id="n035-dash-modal">
       <div class="n035-dash-header">
         <div>
@@ -27495,6 +27516,7 @@ function n035RenderI(rows,fname,yaCalificado){
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="n035ExportI()"><i class="fa fa-download"></i> Descargar Excel</button>
+      <button class="btn btn-ghost" onclick="n035AbrirTablaRespuestas()"><i class="fa fa-table"></i> Ver tabla de respuestas</button>
       <button class="btn btn-ghost" onclick="n035PrintAllReports()" id="n035-btn-print-all"><i class="fa fa-print"></i> Imprimir fichas</button>
       <button class="btn btn-ghost" onclick="n035ImprimirTodosCuestionarios()"><i class="fa fa-print"></i> Imprimir cuestionarios</button>
       <button class="btn btn-ghost" style="color:var(--green)" onclick="n035GenerarCartasC1()"><i class="fa fa-file-lines"></i> Generar cartas</button>
@@ -28088,6 +28110,62 @@ function n035ImprimirCuestionarios(lista){
   pw.document.write('</body></html>');
   pw.document.close();
   pw.onload=()=>{pw.focus();pw.print();};
+}
+
+// ── Tabla de respuestas generales (matriz completa: un colaborador por fila,
+// sus 20 respuestas Sí/No por columna) — la vista en pantalla de los mismos
+// datos que trae el Excel que se sube para calificar. ──
+let _n035ColRespVis={};
+try{ _n035ColRespVis=JSON.parse(localStorage.getItem('n035_col_resp_vis')||'{}'); }catch(e){}
+function _n035ColRespDefs(){ return N035_PREGUNTAS_C1.map((p,i)=>({key:String(i),label:'P'+(i+1)+'. '+p})); }
+function toggleN035ColResp(key){
+  _n035ColRespVis[key]=_n035ColRespVis[key]===false?true:false;
+  localStorage.setItem('n035_col_resp_vis',JSON.stringify(_n035ColRespVis));
+  _n035ApplyColRespVis();
+}
+function _n035ApplyColRespVis(){
+  let style=document.getElementById('n035-col-resp-style');
+  if(!style){ style=document.createElement('style'); style.id='n035-col-resp-style'; document.head.appendChild(style); }
+  const oculto=_n035ColRespDefs().filter(({key})=>_n035ColRespVis[key]===false).map(({key})=>Number(key)+5);
+  style.textContent=oculto.map(col=>`#n035-tr-wrap table th:nth-child(${col}),#n035-tr-wrap table td:nth-child(${col}){display:none}`).join('\n');
+}
+function openN035ColRespPanel(){
+  _openColPanelHelper('n035-col-resp-panel','btn-n035-col-resp',_n035ColRespDefs(),_n035ColRespVis,'toggleN035ColResp');
+}
+function n035AbrirTablaRespuestas(){
+  const data=window._n035Data1;
+  if(!data||!data.length){showToast('No hay datos cargados','error');return;}
+  const sinRespuestas=data.filter(r=>!r.respuestas);
+  if(sinRespuestas.length){showToast('Faltan respuestas individuales en '+sinRespuestas.length+' registro(s) guardado(s) antes de esta función — vuelve a importar el Excel','error');return;}
+  document.getElementById('n035-tr-buscar').value='';
+  n035RenderTablaRespuestas(data);
+  _n035ApplyColRespVis();
+  openModal('n035-modal-tabla-respuestas');
+}
+function n035RenderTablaRespuestas(data){
+  const cols=N035_PREGUNTAS_C1;
+  let html=`<div class="table-wrap"><table id="n035-t-respuestas" style="min-width:1600px"><thead><tr>
+    <th style="position:sticky;left:0;background:var(--surface);z-index:2;min-width:150px">Colaborador</th>
+    <th style="min-width:110px">Empresa</th><th style="min-width:100px">Depto</th><th style="width:85px">Fecha</th>
+    ${cols.map((p,i)=>`<th style="width:48px;text-align:center" title="${_esc(p)}">P${i+1}</th>`).join('')}
+  </tr></thead><tbody>`;
+  data.forEach(r=>{
+    const respuestas=r.respuestas||[];
+    html+=`<tr>
+      <td class="td-p" style="position:sticky;left:0;background:var(--surface);z-index:1">${_esc(r.nombre||'—')}</td>
+      <td>${_esc(r.empresa)}</td><td>${_esc(r.depto)}</td><td>${n035FmtDate(r.fecha)}</td>
+      ${respuestas.map(q=>`<td style="text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'var(--red)':'var(--text3)'}">${q.respuesta==='SI'?'SI':'—'}</td>`).join('')}
+    </tr>`;
+  });
+  html+='</tbody></table></div>';
+  document.getElementById('n035-tr-wrap').innerHTML=html;
+}
+function n035FiltrarTablaRespuestas(q){
+  const data=window._n035Data1||[];
+  const qn=_searchNorm(q||'');
+  const filtrados=qn?data.filter(r=>_searchNorm((r.nombre||'')+' '+(r.empresa||'')+' '+(r.depto||'')).includes(qn)):data;
+  n035RenderTablaRespuestas(filtrados);
+  _n035ApplyColRespVis();
 }
 
 function n035OpenLikertReport(cuest,idx){

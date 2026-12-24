@@ -26688,7 +26688,7 @@ function renderNom035(){
             <input type="text" id="n035-tr-buscar" placeholder="Buscar nombre, empresa o departamento..." oninput="n035FiltrarTablaRespuestas(this.value)" style="min-width:240px;flex:1">
             <button class="btn btn-ghost btn-sm" onclick="openN035ColRespPanel()" id="btn-n035-col-resp"><i class="fa fa-table-columns"></i> Columnas</button>
           </div>
-          <div id="n035-tr-wrap"></div>
+          <div id="n035-tr-wrap" style="max-height:min(60vh,600px);overflow-y:auto"></div>
         </div>
       </div>
     </div>

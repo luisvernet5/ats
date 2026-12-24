@@ -4545,6 +4545,16 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).substr(
 function today(){return new Date().toISOString().split('T')[0]}
 function _esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function _searchNorm(s){return (s==null?'':String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+function _withFocusPreserved(inputId,fn){
+  const el=document.getElementById(inputId);
+  const hadFocus=!!el&&document.activeElement===el;
+  const pos=hadFocus?[el.selectionStart,el.selectionEnd]:null;
+  fn();
+  if(hadFocus){
+    const el2=document.getElementById(inputId);
+    if(el2){ el2.focus(); if(pos) try{el2.setSelectionRange(pos[0],pos[1]);}catch(e){} }
+  }
+}
 function fmt(d){if(!d)return'—';const[y,m,dd]=d.split('-');return`${dd}/${m}/${y}`}
 function daysBetween(d1,d2){
   if(!d1)return null;
@@ -18618,7 +18628,7 @@ function _persColabList(empId){
   if(_persFiltFechaHasta) list=list.filter(c=>(c.fecha_ingreso||'')<=_persFiltFechaHasta);
   return list.sort((a,b)=>_persComparar(a,b,_persOrden));
 }
-function _persSearchDebounce(empId){clearTimeout(_persSearchTimer);_persSearchTimer=setTimeout(()=>_persRenderDetalle(empId),220);}
+function _persSearchDebounce(empId){clearTimeout(_persSearchTimer);_persSearchTimer=setTimeout(()=>_withFocusPreserved('pers-search',()=>_persRenderDetalle(empId)),220);}
 function _persApplyFiltrosFecha(empId){
   _persFiltFechaDesde=document.getElementById('pers-flt-desde')?.value||'';
   _persFiltFechaHasta=document.getElementById('pers-flt-hasta')?.value||'';
@@ -18681,7 +18691,7 @@ function _persRenderDetalle(empId){
       <button class="btn btn-primary btn-sm" onclick="abrirColaboradorModal('${empId}')"><i class="fa fa-user-plus"></i> Agregar colaborador</button>
     </div>
     <div class="fbar" style="margin-bottom:20px;flex-wrap:wrap;gap:6px;row-gap:8px">
-      <input type="text" placeholder="Buscar..." value="${_esc(_persQ)}" oninput="_persQ=this.value;_persSearchDebounce('${empId}')" style="width:200px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+      <input type="text" id="pers-search" placeholder="Buscar..." value="${_esc(_persQ)}" oninput="_persQ=this.value;_persSearchDebounce('${empId}')" style="width:200px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
       <div id="wrap-pers-flt-razon" style="flex-shrink:0"><button id="btn-pers-flt-razon" onclick="_mfOpen('pers-flt-razon',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:120px;justify-content:space-between"><span id="lbl-pers-flt-razon">Razón social</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
       <div id="wrap-pers-flt-proyecto" style="flex-shrink:0"><button id="btn-pers-flt-proyecto" onclick="_mfOpen('pers-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-pers-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
       <div id="wrap-pers-flt-depto" style="flex-shrink:0"><button id="btn-pers-flt-depto" onclick="_mfOpen('pers-flt-depto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:120px;justify-content:space-between"><span id="lbl-pers-flt-depto">Departamento</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
@@ -18992,7 +19002,7 @@ function _expColabList(empId){
   const mfProy=_mfGet('exp-flt-proyecto'); if(mfProy) list=list.filter(c=>mfProy.has(c.proyecto||''));
   return list.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'}));
 }
-function _expSearchDebounce(empId){clearTimeout(_expSearchTimer);_expSearchTimer=setTimeout(()=>_expRenderDetalle(empId),220);}
+function _expSearchDebounce(empId){clearTimeout(_expSearchTimer);_expSearchTimer=setTimeout(()=>_withFocusPreserved('exp-search',()=>_expRenderDetalle(empId)),220);}
 
 function _expRenderDetalle(empId){
   const page=document.getElementById('page-expedientes'); if(!page) return;
@@ -19030,7 +19040,7 @@ function _expRenderDetalle(empId){
       <span style="font-size:16px;font-weight:700">${_esc(emp.nombre||'')}</span>
       <span style="flex:1"></span>
       <div id="wrap-exp-flt-proyecto" style="flex-shrink:0"><button id="btn-exp-flt-proyecto" onclick="_mfOpen('exp-flt-proyecto',event)" style="display:flex;align-items:center;gap:4px;padding:0 8px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;white-space:nowrap;min-width:100px;justify-content:space-between"><span id="lbl-exp-flt-proyecto">Proyecto</span><i class="fa fa-chevron-down" style="font-size:9px;color:var(--text3)"></i></button></div>
-      <input type="text" placeholder="Buscar nombre, puesto o número..." value="${_esc(_expQ)}" oninput="_expQ=this.value;_expSearchDebounce('${empId}')" style="width:260px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+      <input type="text" id="exp-search" placeholder="Buscar nombre, puesto o número..." value="${_esc(_expQ)}" oninput="_expQ=this.value;_expSearchDebounce('${empId}')" style="width:260px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
       <button class="btn btn-ghost btn-sm" onclick="abrirPersonalizarCategoriasExpediente('${empId}')" title="Elegir qué documentos aplican para esta empresa"><i class="fa fa-list-check"></i> Personalizar categorías</button>
     </div>
     <div class="table-wrap"><table>
@@ -20152,7 +20162,7 @@ async function doImportColaboradores(empId){
    BASE DE DATOS DE PERSONAL — módulo viejo, desactivado
    ============================================================ */
 let _bdOpenEmpId=null,_bdQ='',_bdPersonalLoaded=false,_bdSearchTimer=null;
-function _bdSearchDebounce(empId){clearTimeout(_bdSearchTimer);_bdSearchTimer=setTimeout(()=>_bdRenderDetail(empId),220);}
+function _bdSearchDebounce(empId){clearTimeout(_bdSearchTimer);_bdSearchTimer=setTimeout(()=>_withFocusPreserved('bd-search',()=>_bdRenderDetail(empId)),220);}
 
 function _bdGetHCLatest(empId){
   const rows=(DB.hc_resumen||[]).filter(r=>r.empresa_id===empId);
@@ -20324,7 +20334,7 @@ function _bdRenderDetail(empId){
         <div style="font-size:12px;color:var(--text3)">Base de datos de personal — ${lista.length} registros</div>
       </div>
       <span style="flex:1"></span>
-      <input type="text" placeholder="Buscar nombre, puesto, proyecto, ID nómina..." value="${_bdQ}" oninput="_bdQ=this.value;_bdSearchDebounce('${empId}')" style="width:300px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
+      <input type="text" id="bd-search" placeholder="Buscar nombre, puesto, proyecto, ID nómina..." value="${_bdQ}" oninput="_bdQ=this.value;_bdSearchDebounce('${empId}')" style="width:300px;flex-shrink:0;height:36px;padding:0 10px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text)">
       <button class="btn btn-green btn-sm" onclick="bdExportEmp('${empId}')"><i class="fa fa-file-csv"></i> Exportar</button>
       <button class="btn btn-primary btn-sm" onclick="bdAbrirAlta('${empId}')"><i class="fa fa-user-plus"></i> Alta trabajador</button>
     </div>

@@ -27356,15 +27356,29 @@ const N035_THR2={
   cat:{'Ambiente de trabajo':[3,5,7,9],'Factores propios de la actividad':[10,20,30,40],'Organización del tiempo de trabajo':[4,6,9,12],'Liderazgo y relaciones en el trabajo':[10,18,28,38]},
   dom:{'Condiciones en el ambiente de trabajo':[3,5,7,9],'Carga de trabajo':[12,16,20,24],'Falta de control sobre el trabajo':[5,8,11,14],'Jornada de trabajo':[1,2,4,6],'Interferencia en la relación trabajo-familia':[1,2,4,6],'Liderazgo':[3,5,8,11],'Relaciones en el trabajo':[5,8,11,14],'Violencia':[7,10,13,16]}
 };
+// Etiqueta textual de la escala Likert 0-4 tal como se marcó, sin invertir por polaridad
+// del ítem — es la respuesta literal, igual que se ve en el Excel que se sube.
+const N035_LIKERT_LABELS=['Nunca','Casi nunca','Algunas veces','Casi siempre','Siempre'];
+function n035LikertRaw(row,col){
+  if(col===null)return'';
+  const lv=n035ScoreLikert(row[col]);
+  return lv===null?'':N035_LIKERT_LABELS[lv];
+}
+function n035DomainForItem(cuest,item){
+  const domMap=cuest===2?N035_DOM2:N035_DOM3;
+  for(const[d,items]of Object.entries(domMap)) if(items.includes(item)) return d;
+  return '';
+}
 function n035GradeII(row){
   const empresa=row[2]||'',depto=row[3]||'',fecha=row[4]||'',nombre=row[5]||'';
+  const respuestas=Array.from({length:46},(_,i)=>({item:i+1,respuesta:n035LikertRaw(row,n035ColII(i+1))}));
   const dom={};for(const[d,it]of Object.entries(N035_DOM2))dom[d]=it.reduce((s,i)=>s+n035SiII(row,i),0);
   const cat={};for(const[c,ds]of Object.entries(N035_CAT2))cat[c]=ds.reduce((s,d)=>s+dom[d],0);
   const cfinal=Object.values(dom).reduce((a,b)=>a+b,0);
   const finalRisk=n035RiskLevel(cfinal,N035_THR2.final);
   const catRisk={};for(const[c,t]of Object.entries(N035_THR2.cat))catRisk[c]=n035RiskLevel(cat[c],t);
   const domRisk={};for(const[d,t]of Object.entries(N035_THR2.dom))domRisk[d]=n035RiskLevel(dom[d],t);
-  return{empresa,depto,fecha,nombre,cfinal,finalRisk,cat,catRisk,dom,domRisk};
+  return{empresa,depto,fecha,nombre,cfinal,finalRisk,cat,catRisk,dom,domRisk,respuestas};
 }
 
 // ── Cuestionario III ────────────────────────────────────────────
@@ -27406,13 +27420,14 @@ const N035_THR3={
 };
 function n035GradeIII(row){
   const empresa=row[2]||'',depto=row[3]||'',fecha=row[4]||'',nombre=row[5]||'';
+  const respuestas=Array.from({length:72},(_,i)=>({item:i+1,respuesta:n035LikertRaw(row,n035ColIII(i+1))}));
   const dom={};for(const[d,it]of Object.entries(N035_DOM3))dom[d]=it.reduce((s,i)=>s+(n035SiIII(row,i)||0),0);
   const cat={};for(const[c,ds]of Object.entries(N035_CAT3))cat[c]=ds.reduce((s,d)=>s+(dom[d]||0),0);
   const cfinal=Object.values(dom).reduce((a,b)=>a+b,0);
   const finalRisk=n035RiskLevel(cfinal,N035_THR3.final);
   const catRisk={};for(const[c,t]of Object.entries(N035_THR3.cat))catRisk[c]=n035RiskLevel(cat[c],t);
   const domRisk={};for(const[d,t]of Object.entries(N035_THR3.dom))domRisk[d]=n035RiskLevel(dom[d],t);
-  return{empresa,depto,fecha,nombre,cfinal,finalRisk,cat,catRisk,dom,domRisk};
+  return{empresa,depto,fecha,nombre,cfinal,finalRisk,cat,catRisk,dom,domRisk,respuestas};
 }
 
 // ── Carga de archivo ────────────────────────────────────────────
@@ -27517,9 +27532,9 @@ function n035RenderI(rows,fname,yaCalificado){
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="n035ExportI()"><i class="fa fa-download"></i> Descargar Excel</button>
-      <button class="btn btn-ghost" onclick="n035AbrirTablaRespuestas()"><i class="fa fa-table"></i> Ver tabla de respuestas</button>
+      <button class="btn btn-ghost" onclick="n035AbrirTablaRespuestas(1)"><i class="fa fa-table"></i> Ver tabla de respuestas</button>
       <button class="btn btn-ghost" onclick="n035PrintAllReports()" id="n035-btn-print-all"><i class="fa fa-print"></i> Imprimir fichas</button>
-      <button class="btn btn-ghost" onclick="n035ImprimirTodosCuestionarios()"><i class="fa fa-print"></i> Imprimir cuestionarios</button>
+      <button class="btn btn-ghost" onclick="n035ImprimirTodosCuestionarios(1)"><i class="fa fa-print"></i> Imprimir cuestionarios</button>
       <button class="btn btn-ghost" style="color:var(--green)" onclick="n035GenerarCartasC1()"><i class="fa fa-file-lines"></i> Generar cartas</button>
       <button class="btn btn-ghost" style="color:var(--accent)" onclick="n035AbrirGuardarExamen(1)"><i class="fa fa-floppy-disk"></i> Guardar en empresa</button>
     </div>
@@ -27535,7 +27550,7 @@ function n035RenderI(rows,fname,yaCalificado){
     <td>${r.s3}${r.s3>=3&&r.s1?' <small style="color:var(--red)">▲</small>':''}</td>
     <td>${r.s4}${r.s4>=2&&r.s1?' <small style="color:var(--red)">▲</small>':''}</td>
     <td><span class="${r.atencion?'n035-risk-atencion':'n035-risk-nulo'}">${r.resultado}</span></td>
-    <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="n035OpenReport(${i})">Ver ficha</button> <button class="btn btn-ghost btn-sm" onclick="n035VerCuestionario(${i})">Ver cuestionario</button></td></tr>`;
+    <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="n035OpenReport(${i})">Ver ficha</button> <button class="btn btn-ghost btn-sm" onclick="n035VerCuestionario(1,${i})">Ver cuestionario</button></td></tr>`;
   });
   html+=`</tbody></table></div>`;
   document.getElementById('n035-result-c1').innerHTML=html;
@@ -27590,7 +27605,9 @@ function n035RenderLikert(cuest,res,fname,cats,thr){
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="n035ExportL(${cuest})"><i class="fa fa-download"></i> Descargar Excel</button>
+      <button class="btn btn-ghost" onclick="n035AbrirTablaRespuestas(${cuest})"><i class="fa fa-table"></i> Ver tabla de respuestas</button>
       <button class="btn btn-ghost" onclick="n035PrintAllLikert(${cuest})" id="n035-btn-print-all-l${cuest}"><i class="fa fa-print"></i> Imprimir fichas</button>
+      <button class="btn btn-ghost" onclick="n035ImprimirTodosCuestionarios(${cuest})"><i class="fa fa-print"></i> Imprimir cuestionarios</button>
       <button class="btn btn-ghost" style="color:var(--accent2)" onclick="n035OpenDash(${cuest})"><i class="fa fa-chart-column"></i> Dashboard</button>
       <button class="btn btn-ghost" style="color:var(--green)" onclick="n035GenerarCartasLikert(${cuest})"><i class="fa fa-file-lines"></i> Generar cartas</button>
       <button class="btn btn-ghost" style="color:var(--green)" onclick="n035AbrirPromedios(${cuest})"><i class="fa fa-list-check"></i> Conteo / Porcentajes</button>
@@ -27615,7 +27632,7 @@ function n035RenderLikert(cuest,res,fname,cats,thr){
     <td><span class="${n035RiskCls(r.finalRisk)}">${r.finalRisk}</span></td>
     <td style="font-family:var(--mono)">${r.cfinal}</td>
     ${Object.keys(cats).map(c=>`<td><span class="${n035RiskCls(r.catRisk[c])}">${r.catRisk[c]||'—'}</span></td>`).join('')}
-    <td style="min-width:90px"><button class="btn btn-ghost btn-sm" onclick="n035OpenLikertReport(${cuest},${i})">Ver ficha</button></td></tr>`;
+    <td style="min-width:170px;white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="n035OpenLikertReport(${cuest},${i})">Ver ficha</button> <button class="btn btn-ghost btn-sm" onclick="n035VerCuestionario(${cuest},${i})">Ver cuestionario</button></td></tr>`;
   });
   html+=`</tbody></table></div>`;
 
@@ -28033,20 +28050,63 @@ async function n035PrintAllReports(){
   btn.disabled=false;
 }
 
-// ── Cuestionario individual imprimible (Instrumento I tal cual se aplicó,
+// ── Cuestionario individual imprimible (el instrumento tal cual se aplicó,
 // pregunta por pregunta) — distinto de "Ver ficha", que es el resumen/veredicto
-// por sección. Esto reconstruye el documento oficial que firma el trabajador. ──
-function n035BuildCuestionarioHtml(r){
-  const filas=(r.respuestas||[]).map((q,i)=>`
-    <tr style="${q.respuesta==='SI'?'background:#fdeaea':(i%2?'background:#fafafa':'')}">
-      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:34px;text-align:center">${i+1}</td>
-      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px">${_esc(q.pregunta)}</td>
-      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:70px;text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'#cc2222':'#333'}">${q.respuesta==='SI'?'✔ SI':'NO'}</td>
-    </tr>`).join('');
+// por sección/dominio. Esto reconstruye el documento oficial que firma el
+// trabajador, para los tres cuestionarios (I: Sí/No; II/III: escala Likert). ──
+function n035TituloCuestionario(cuest){
+  if(cuest===2) return {titulo:'CUESTIONARIO DE FACTORES DE RIESGO PSICOSOCIAL — NOM-035-STPS-2018',sub:'Instrumento II — Aplicación Individual'};
+  if(cuest===3) return {titulo:'CUESTIONARIO DE FACTORES DE RIESGO PSICOSOCIAL Y EVALUACIÓN DEL ENTORNO ORGANIZACIONAL — NOM-035-STPS-2018',sub:'Instrumento III — Aplicación Individual'};
+  return {titulo:'CUESTIONARIO PARA IDENTIFICAR A LOS TRABAJADORES QUE FUERON SUJETOS A<br>ACONTECIMIENTOS TRAUMÁTICOS SEVEROS — NOM-035-STPS-2018',sub:'Instrumento I — Aplicación Individual'};
+}
+function n035BuildCuestionarioHtml(cuest,r){
+  const{titulo,sub}=n035TituloCuestionario(cuest);
+  let cuerpo;
+  if(cuest===1){
+    const filas=(r.respuestas||[]).map((q,i)=>`
+      <tr style="${q.respuesta==='SI'?'background:#fdeaea':(i%2?'background:#fafafa':'')}">
+        <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:34px;text-align:center">${i+1}</td>
+        <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px">${_esc(q.pregunta)}</td>
+        <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:70px;text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'#cc2222':'#333'}">${q.respuesta==='SI'?'✔ SI':'NO'}</td>
+      </tr>`).join('');
+    cuerpo=`<div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Marque "Sí" si ha experimentado alguno de los siguientes acontecimientos en su trabajo actual o en trabajos anteriores, y "No" en caso contrario.</div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase"></th>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Pregunta</th>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+    </table>`;
+  }else{
+    // Sin el texto oficial de cada reactivo, se agrupan los ítems por dominio (los
+    // dominios sí están definidos en el sistema) y se identifican por número — evita
+    // inventar una redacción que podría no coincidir con el instrumento oficial.
+    const domMap=cuest===2?N035_DOM2:N035_DOM3;
+    let bloques='';
+    Object.entries(domMap).forEach(([dom,items])=>{
+      const filas=items.map((item,i)=>{
+        const q=(r.respuestas||[]).find(x=>x.item===item)||{respuesta:''};
+        return `<tr style="${i%2?'background:#fafafa':''}">
+          <td style="padding:6px 10px;border:1px solid #ddd;font-size:11px;width:60px;text-align:center">P${item}</td>
+          <td style="padding:6px 10px;border:1px solid #ddd;font-size:11px;text-align:center">${_esc(q.respuesta||'—')}</td>
+        </tr>`;
+      }).join('');
+      bloques+=`<div style="font-size:10.5px;font-weight:700;color:#1a3a5c;background:#eaf1f8;padding:5px 8px;margin-top:10px;border:1px solid #ddd;border-bottom:none">${_esc(dom.toUpperCase())}</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:4px">
+        <thead><tr>
+          <th style="padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Pregunta</th>
+          <th style="padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Respuesta</th>
+        </tr></thead>
+        <tbody>${filas}</tbody>
+      </table>`;
+    });
+    cuerpo=`<div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Para cada afirmación se indicó con qué frecuencia se presenta esa situación en el trabajo (Siempre, Casi siempre, Algunas veces, Casi nunca o Nunca). Los reactivos se agrupan por dominio, conforme a la Guía de referencia ${cuest===2?'II':'III'} de la NOM-035-STPS-2018.</div>${bloques}`;
+  }
   return `
   <div style="font-family:'DM Sans',Arial,sans-serif;color:#111;background:#fff;padding:4px 2px">
-    <div style="text-align:center;font-weight:800;font-size:14px;line-height:1.4;color:#1a3a5c">CUESTIONARIO PARA IDENTIFICAR A LOS TRABAJADORES QUE FUERON SUJETOS A<br>ACONTECIMIENTOS TRAUMÁTICOS SEVEROS — NOM-035-STPS-2018</div>
-    <div style="text-align:center;font-size:11px;color:#2E6DA4;font-weight:600;margin:6px 0 10px">Instrumento I — Aplicación Individual</div>
+    <div style="text-align:center;font-weight:800;font-size:14px;line-height:1.4;color:#1a3a5c">${titulo}</div>
+    <div style="text-align:center;font-size:11px;color:#2E6DA4;font-weight:600;margin:6px 0 10px">${sub}</div>
     <div style="border-top:2px solid #1a3a5c;margin-bottom:14px"></div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:14px;border:1px solid #ccc">
       <tr>
@@ -28058,46 +28118,43 @@ function n035BuildCuestionarioHtml(r){
         <td style="padding:8px 12px;border:1px solid #ccc"><div style="font-size:9px;color:#888;text-transform:uppercase;margin-bottom:2px">Fecha de aplicación</div><div style="font-size:12px">${n035FmtDate(r.fecha)}</div></td>
       </tr>
     </table>
-    <div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Marque "Sí" si ha experimentado alguno de los siguientes acontecimientos en su trabajo actual o en trabajos anteriores, y "No" en caso contrario.</div>
-    <table style="width:100%;border-collapse:collapse">
-      <thead><tr>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase"></th>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Pregunta</th>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
-      </tr></thead>
-      <tbody>${filas}</tbody>
-    </table>
+    ${cuerpo}
     <div style="display:flex;justify-content:space-between;margin-top:46px">
       <div style="width:42%;text-align:center"><div style="border-top:1px solid #333;padding-top:6px;font-size:11px">Firma del trabajador</div></div>
       <div style="width:42%;text-align:center"><div style="border-top:1px solid #333;padding-top:6px;font-size:11px">Firma del responsable de RH</div></div>
     </div>
   </div>`;
 }
-function n035VerCuestionario(idx){
-  const r=window._n035Data1[idx];
+function n035VerCuestionario(cuest,idx){
+  const data=window['_n035Data'+cuest];
+  const r=data?data[idx]:null;
   if(!r)return;
   if(!r.respuestas){showToast('Esta evaluación se guardó antes de que existiera el cuestionario individual — vuelve a importar el Excel para poder verlo','error');return;}
+  window._n035CuestCuest=cuest;
   window._n035CuestIdx=idx;
   document.getElementById('n035-modal-cuestionario-title').textContent=(r.nombre||'—')+' — '+r.empresa;
-  document.getElementById('n035-modal-cuestionario-body').innerHTML=n035BuildCuestionarioHtml(r);
+  document.getElementById('n035-modal-cuestionario-body').innerHTML=n035BuildCuestionarioHtml(cuest,r);
   openModal('n035-modal-cuestionario-detalle');
 }
 function n035ImprimirCuestionarioActual(){
-  const r=window._n035Data1[window._n035CuestIdx];
+  const cuest=window._n035CuestCuest||1;
+  const data=window['_n035Data'+cuest];
+  const r=data?data[window._n035CuestIdx]:null;
   if(!r)return;
-  n035ImprimirCuestionarios([r]);
+  n035ImprimirCuestionarios(cuest,[r]);
 }
-function n035ImprimirTodosCuestionarios(){
-  const data=window._n035Data1;
+function n035ImprimirTodosCuestionarios(cuest){
+  const data=window['_n035Data'+cuest];
   if(!data||!data.length){showToast('No hay datos cargados','error');return;}
   const sinRespuestas=data.filter(r=>!r.respuestas);
   if(sinRespuestas.length){showToast('Faltan respuestas individuales en '+sinRespuestas.length+' registro(s) guardado(s) antes de esta función — vuelve a importar el Excel','error');return;}
-  n035ImprimirCuestionarios(data);
+  n035ImprimirCuestionarios(cuest,data);
 }
-function n035ImprimirCuestionarios(lista){
+function n035ImprimirCuestionarios(cuest,lista){
+  const numRom=cuest===2?'II':cuest===3?'III':'I';
   const pw=window.open('','_blank','width=900,height=700');
   pw.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-  <title>NOM-035 — Cuestionario I individual</title>
+  <title>NOM-035 — Cuestionario ${numRom} individual</title>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{background:#fff}
@@ -28107,48 +28164,58 @@ function n035ImprimirCuestionarios(lista){
   </style>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
   </head><body>`);
-  lista.forEach(r=>{ pw.document.write(`<div class="page">${n035BuildCuestionarioHtml(r)}</div>`); });
+  lista.forEach(r=>{ pw.document.write(`<div class="page">${n035BuildCuestionarioHtml(cuest,r)}</div>`); });
   pw.document.write('</body></html>');
   pw.document.close();
   pw.onload=()=>{pw.focus();pw.print();};
 }
 
 // ── Tabla de respuestas generales (matriz completa: un colaborador por fila,
-// sus 20 respuestas Sí/No por columna) — la vista en pantalla de los mismos
-// datos que trae el Excel que se sube para calificar. ──
+// una respuesta por columna) — la vista en pantalla de los mismos datos que
+// trae el Excel que se sube para calificar. Válida para los 3 cuestionarios. ──
+function n035Headers(cuest){
+  if(cuest===1) return N035_PREGUNTAS_C1.map((p,i)=>({label:'P'+(i+1),title:p}));
+  const n=cuest===2?46:72;
+  return Array.from({length:n},(_,i)=>({label:'P'+(i+1),title:n035DomainForItem(cuest,i+1)}));
+}
+function n035TituloTabla(cuest){
+  return 'Tabla de respuestas generales · Cuestionario '+(cuest===2?'II':cuest===3?'III':'I')+' NOM-035-STPS-2018';
+}
 window._n035TablaRespuestasActual=[];
-function n035AbrirTablaRespuestas(){
-  const data=window._n035Data1;
+window._n035TablaRespuestasCuest=1;
+function n035AbrirTablaRespuestas(cuest){
+  const data=window['_n035Data'+cuest];
   if(!data||!data.length){showToast('No hay datos cargados','error');return;}
   const sinRespuestas=data.filter(r=>!r.respuestas);
   if(sinRespuestas.length){showToast('Faltan respuestas individuales en '+sinRespuestas.length+' registro(s) guardado(s) antes de esta función — vuelve a importar el Excel','error');return;}
+  window._n035TablaRespuestasCuest=cuest;
   document.getElementById('n035-tr-buscar').value='';
   n035RenderTablaRespuestas(data);
   openModal('n035-modal-tabla-respuestas');
 }
 function n035RenderTablaRespuestas(data){
   window._n035TablaRespuestasActual=data;
-  const cols=N035_PREGUNTAS_C1;
+  const headers=n035Headers(window._n035TablaRespuestasCuest);
   // Sin columna fija (sticky): combinada con el scroll propio del modal causaba que la
   // celda se pintara encima del encabezado al desplazarse — ver scroll horizontal normal.
   let html=`<div class="table-wrap"><table id="n035-t-respuestas" style="min-width:1600px"><thead><tr>
     <th style="min-width:150px">Colaborador</th>
     <th style="min-width:110px">Empresa</th><th style="min-width:100px">Depto</th><th style="width:85px">Fecha</th>
-    ${cols.map((p,i)=>`<th style="width:48px;text-align:center" title="${_esc(p)}">P${i+1}</th>`).join('')}
+    ${headers.map(h=>`<th style="width:48px;text-align:center" title="${_esc(h.title||'')}">${h.label}</th>`).join('')}
   </tr></thead><tbody>`;
   data.forEach(r=>{
     const respuestas=r.respuestas||[];
     html+=`<tr>
       <td class="td-p">${_esc(r.nombre||'—')}</td>
       <td>${_esc(r.empresa)}</td><td>${_esc(r.depto)}</td><td>${n035FmtDate(r.fecha)}</td>
-      ${respuestas.map(q=>`<td style="text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'var(--red)':'var(--text3)'}">${q.respuesta}</td>`).join('')}
+      ${respuestas.map(q=>`<td style="text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'var(--red)':'var(--text3)'}">${_esc(q.respuesta||'—')}</td>`).join('')}
     </tr>`;
   });
   html+='</tbody></table></div>';
   document.getElementById('n035-tr-wrap').innerHTML=html;
 }
 function n035FiltrarTablaRespuestas(q){
-  const data=window._n035Data1||[];
+  const data=window['_n035Data'+window._n035TablaRespuestasCuest]||[];
   const qn=_searchNorm(q||'');
   const filtrados=qn?data.filter(r=>_searchNorm((r.nombre||'')+' '+(r.empresa||'')+' '+(r.depto||'')).includes(qn)):data;
   n035RenderTablaRespuestas(filtrados);
@@ -28158,45 +28225,48 @@ function n035FiltrarTablaRespuestas(q){
 function n035ExportTablaRespuestasExcel(){
   const data=window._n035TablaRespuestasActual;
   if(!data||!data.length){showToast('No hay datos para exportar','error');return;}
-  const cols=N035_PREGUNTAS_C1;
+  const cuest=window._n035TablaRespuestasCuest;
+  const headers=n035Headers(cuest);
   const empresa=data[0]?.empresa||'';
   const wb=XLSX.utils.book_new();
   const wsData=[];
-  wsData.push(new Array(4+cols.length).fill(null));
-  wsData.push([null,empresa,...new Array(3+cols.length-1).fill(null)]);
-  wsData.push([null,'Tabla de respuestas generales · Cuestionario I NOM-035-STPS-2018',...new Array(3+cols.length-1).fill(null)]);
-  wsData.push([null,'Colaborador','Empresa','Departamento','Fecha',...cols.map((_,i)=>'P'+(i+1))]);
+  wsData.push(new Array(4+headers.length).fill(null));
+  wsData.push([null,empresa,...new Array(3+headers.length-1).fill(null)]);
+  wsData.push([null,n035TituloTabla(cuest),...new Array(3+headers.length-1).fill(null)]);
+  wsData.push([null,'Colaborador','Empresa','Departamento','Fecha',...headers.map(h=>h.label)]);
   data.forEach(r=>{
-    wsData.push([null,r.nombre||'',r.empresa||'',r.depto||'',n035FmtDate(r.fecha),...(r.respuestas||[]).map(q=>q.respuesta)]);
+    wsData.push([null,r.nombre||'',r.empresa||'',r.depto||'',n035FmtDate(r.fecha),...(r.respuestas||[]).map(q=>q.respuesta||'')]);
   });
   const ws=XLSX.utils.aoa_to_sheet(wsData);
-  ws['!cols']=[{wch:3},{wch:26},{wch:18},{wch:18},{wch:12},...cols.map(()=>({wch:6}))];
+  ws['!cols']=[{wch:3},{wch:26},{wch:18},{wch:18},{wch:12},...headers.map(()=>({wch:6}))];
   ws['!merges']=[
-    {s:{r:1,c:1},e:{r:1,c:3+cols.length}},
-    {s:{r:2,c:1},e:{r:2,c:3+cols.length}},
+    {s:{r:1,c:1},e:{r:1,c:3+headers.length}},
+    {s:{r:2,c:1},e:{r:2,c:3+headers.length}},
   ];
   const headerStyle={font:{bold:true,color:{rgb:'FFFFFFFF'}},fill:{fgColor:{rgb:'FF2D6A4F'},patternType:'solid'},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:{bottom:{style:'thin',color:{rgb:'FF000000'}}}};
   const titleStyle={font:{bold:true,sz:14},alignment:{horizontal:'center',vertical:'center'}};
   const subtitleStyle={font:{bold:false,sz:11,italic:true},fill:{fgColor:{rgb:'FFF2F2F2'},patternType:'solid'},alignment:{horizontal:'center',vertical:'center'}};
   if(ws['B2'])ws['B2'].s=titleStyle;
   if(ws['B3'])ws['B3'].s=subtitleStyle;
-  for(let c=1;c<=3+cols.length;c++){
+  for(let c=1;c<=3+headers.length;c++){
     const addr=XLSX.utils.encode_cell({r:3,c});
     if(ws[addr])ws[addr].s=headerStyle;
   }
-  XLSX.utils.book_append_sheet(wb,ws,'Respuestas C1');
-  XLSX.writeFile(wb,'NOM035_TablaRespuestas_CuestionarioI.xlsx');
+  const numRom=cuest===2?'II':cuest===3?'III':'I';
+  XLSX.utils.book_append_sheet(wb,ws,'Respuestas C'+numRom);
+  XLSX.writeFile(wb,'NOM035_TablaRespuestas_Cuestionario'+numRom+'.xlsx');
 }
 // Igual mecánica que el resto de impresiones del módulo (ventana nueva + print del
 // navegador): deja elegir "Guardar como PDF" en el diálogo, con el mismo verde del Excel.
 function n035ExportTablaRespuestasPDF(){
   const data=window._n035TablaRespuestasActual;
   if(!data||!data.length){showToast('No hay datos para exportar','error');return;}
-  const cols=N035_PREGUNTAS_C1;
+  const cuest=window._n035TablaRespuestasCuest;
+  const headers=n035Headers(cuest);
   const pw=window.open('','_blank','width=1100,height=750');
   const filas=data.map(r=>`<tr>
     <td>${_esc(r.nombre||'—')}</td><td>${_esc(r.empresa)}</td><td>${_esc(r.depto)}</td><td>${n035FmtDate(r.fecha)}</td>
-    ${(r.respuestas||[]).map(q=>`<td style="text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'#cc2222':'#333'}">${q.respuesta}</td>`).join('')}
+    ${(r.respuestas||[]).map(q=>`<td style="text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'#cc2222':'#333'}">${_esc(q.respuesta||'—')}</td>`).join('')}
   </tr>`).join('');
   pw.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
   <title>NOM-035 — Tabla de respuestas generales</title>
@@ -28212,10 +28282,10 @@ function n035ExportTablaRespuestasPDF(){
   </style>
   </head><body>
     <h2>${_esc(data[0]?.empresa||'')}</h2>
-    <div class="sub">Tabla de respuestas generales · Cuestionario I NOM-035-STPS-2018</div>
+    <div class="sub">${_esc(n035TituloTabla(cuest))}</div>
     <table><thead><tr>
       <th>Colaborador</th><th>Empresa</th><th>Depto</th><th>Fecha</th>
-      ${cols.map((p,i)=>`<th title="${_esc(p)}">P${i+1}</th>`).join('')}
+      ${headers.map(h=>`<th title="${_esc(h.title||'')}">${h.label}</th>`).join('')}
     </tr></thead><tbody>${filas}</tbody></table>
   </body></html>`);
   pw.document.close();

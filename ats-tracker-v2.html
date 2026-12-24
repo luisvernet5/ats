@@ -28082,9 +28082,9 @@ function n035BuildCuestionarioHtml(cuest,r){
     cuerpo=`<div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Marque "Sí" si ha experimentado alguno de los siguientes acontecimientos en su trabajo actual o en trabajos anteriores, y "No" en caso contrario.</div>
     <table style="width:100%;border-collapse:collapse">
       <thead><tr>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase"></th>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Pregunta</th>
-        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase"></th>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Pregunta</th>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
       </tr></thead>
       <tbody>${filas}</tbody>
     </table>`;
@@ -28105,8 +28105,8 @@ function n035BuildCuestionarioHtml(cuest,r){
       bloques+=`<div style="font-size:10.5px;font-weight:700;color:#1a3a5c;background:#eaf1f8;padding:5px 8px;margin-top:10px;border:1px solid #ddd;border-bottom:none">${_esc(dom.toUpperCase())}</div>
       <table style="width:100%;border-collapse:collapse;margin-bottom:4px">
         <thead><tr>
-          <th style="padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Pregunta</th>
-          <th style="padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Respuesta</th>
+          <th style="position:static;padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Pregunta</th>
+          <th style="position:static;padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Respuesta</th>
         </tr></thead>
         <tbody>${filas}</tbody>
       </table>`;

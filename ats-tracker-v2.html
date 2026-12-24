@@ -28089,29 +28089,29 @@ function n035BuildCuestionarioHtml(cuest,r){
       <tbody>${filas}</tbody>
     </table>`;
   }else{
-    // Sin el texto oficial de cada reactivo, se agrupan los ítems por dominio (los
-    // dominios sí están definidos en el sistema) y se identifican por número — evita
-    // inventar una redacción que podría no coincidir con el instrumento oficial.
-    const domMap=cuest===2?N035_DOM2:N035_DOM3;
-    let bloques='';
-    Object.entries(domMap).forEach(([dom,items])=>{
-      const filas=items.map((item,i)=>{
-        const q=(r.respuestas||[]).find(x=>x.item===item)||{respuesta:''};
-        return `<tr style="${i%2?'background:#fafafa':''}">
-          <td style="padding:6px 10px;border:1px solid #ddd;font-size:11px;width:60px;text-align:center">P${item}</td>
-          <td style="padding:6px 10px;border:1px solid #ddd;font-size:11px;text-align:center">${_esc(q.respuesta||'—')}</td>
-        </tr>`;
-      }).join('');
-      bloques+=`<div style="font-size:10.5px;font-weight:700;color:#1a3a5c;background:#eaf1f8;padding:5px 8px;margin-top:10px;border:1px solid #ddd;border-bottom:none">${_esc(dom.toUpperCase())}</div>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:4px">
-        <thead><tr>
-          <th style="position:static;padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Pregunta</th>
-          <th style="position:static;padding:6px 10px;border:1px solid #ddd;background:#2E6DA4;color:#fff;font-size:9px;text-transform:uppercase">Respuesta</th>
-        </tr></thead>
-        <tbody>${filas}</tbody>
-      </table>`;
-    });
-    cuerpo=`<div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Para cada afirmación se indicó con qué frecuencia se presenta esa situación en el trabajo (Siempre, Casi siempre, Algunas veces, Casi nunca o Nunca). Los reactivos se agrupan por dominio, conforme a la Guía de referencia ${cuest===2?'II':'III'} de la NOM-035-STPS-2018.</div>${bloques}`;
+    // Sin el texto oficial de cada reactivo, se identifican por número en orden
+    // consecutivo (1..N) — evita inventar una redacción que podría no coincidir
+    // con el instrumento oficial. El dominio se muestra como referencia.
+    const nItems=cuest===2?46:72;
+    const filas=Array.from({length:nItems},(_,idx)=>{
+      const item=idx+1;
+      const q=(r.respuestas||[]).find(x=>x.item===item)||{respuesta:''};
+      const dom=n035DomainForItem(cuest,item);
+      return `<tr style="${idx%2?'background:#fafafa':''}">
+        <td style="position:static;padding:6px 10px;border:1px solid #ddd;font-size:11px;width:44px;text-align:center">P${item}</td>
+        <td style="position:static;padding:6px 10px;border:1px solid #ddd;font-size:10.5px;color:#555">${_esc(dom)}</td>
+        <td style="position:static;padding:6px 10px;border:1px solid #ddd;font-size:11px;text-align:center">${_esc(q.respuesta||'—')}</td>
+      </tr>`;
+    }).join('');
+    cuerpo=`<div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Para cada afirmación se indicó con qué frecuencia se presenta esa situación en el trabajo (Siempre, Casi siempre, Algunas veces, Casi nunca o Nunca). Reactivos numerados conforme a la Guía de referencia ${cuest===2?'II':'III'} de la NOM-035-STPS-2018; el dominio se muestra como referencia.</div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Pregunta</th>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Dominio</th>
+        <th style="position:static;padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+    </table>`;
   }
   return `
   <div style="font-family:'DM Sans',Arial,sans-serif;color:#111;background:#fff;padding:4px 2px">

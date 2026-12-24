@@ -26656,6 +26656,22 @@ function renderNom035(){
       </div>
     </div>
 
+    <div class="modal-overlay" id="n035-modal-cuestionario-detalle">
+      <div class="modal modal-lg">
+        <div class="mh">
+          <div>
+            <div style="font-size:10px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">Cuestionario individual · NOM-035</div>
+            <h3 id="n035-modal-cuestionario-title" style="font-size:16px"></h3>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn btn-ghost btn-sm" onclick="n035ImprimirCuestionarioActual()" title="Imprimir"><i class="fa fa-print"></i> Imprimir</button>
+            <button class="xbtn" onclick="closeModal('n035-modal-cuestionario-detalle')">✕</button>
+          </div>
+        </div>
+        <div class="mb" id="n035-modal-cuestionario-body"></div>
+      </div>
+    </div>
+
     <div class="n035-dash-overlay n035-hidden" id="n035-dash-modal">
       <div class="n035-dash-header">
         <div>
@@ -27253,11 +27269,27 @@ function n035FmtDate(d){
 }
 
 // ── Cuestionario I ──────────────────────────────────────────────
+// Las 20 preguntas del Cuestionario I (Instrumento I, Guía de referencia I de la
+// NOM-035-STPS-2018), en el mismo orden en que se leen del Excel (columnas 6 a 25).
+// Se usa tanto para la plantilla de importación como para la ficha individual
+// imprimible — una sola fuente de verdad para no desincronizar el texto.
+const N035_PREGUNTAS_C1_SEC = {
+  secI:  ['¿Fue testigo de un accidente grave o muerte?','¿Sufrió un accidente grave de trabajo?','¿Fue víctima de un asalto, robo con violencia, secuestro o intento de homicidio?','¿Fue víctima o testigo de actos de violencia (como vandalismo, persecución o enfrentamientos)?','¿Fue víctima de violencia o acoso sexual?','¿Sufrió o fue testigo de otras situaciones traumáticas?'],
+  secII: ['¿Tiene recuerdos perturbadores, pesadillas o se siente como si reviviera el evento?','¿Se siente perturbado(a) cuando algo le recuerda el evento?'],
+  secIII:['¿Trata de no pensar en el evento?','¿Evita actividades, lugares, personas o situaciones que le recuerden el evento?','¿Ha perdido interés en actividades que antes disfrutaba?','¿Se siente alejado(a) de las demás personas?','¿Siente que su vida se ha acortado o no tiene futuro?','¿Ha tenido dificultades para dormir?','¿Se ha sentido irritable, con arranques de cólera?'],
+  secIV: ['¿Tiene dificultades para concentrarse?','¿Se sobresalta o alarma fácilmente?','¿Se siente muy alerta o "en guardia"?','¿Siente tensión o está muy nervioso(a)?','¿Ha tenido pensamientos de hacerse daño o de suicidio?'],
+};
+const N035_PREGUNTAS_C1 = [...N035_PREGUNTAS_C1_SEC.secI,...N035_PREGUNTAS_C1_SEC.secII,...N035_PREGUNTAS_C1_SEC.secIII,...N035_PREGUNTAS_C1_SEC.secIV];
 function n035GradeI(row){
   const empresa=row[2]||'',depto=row[3]||'',fecha=row[4]||'',nombre=row[5]||'';
+  // El cuestionario en papel siempre registra las 20 respuestas, aunque la Sección I
+  // no dispare la continuación — por eso las leemos todas antes de decidir el resultado,
+  // y las guardamos para poder reconstruir la ficha individual pregunta por pregunta.
+  const cols=[6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25];
+  const respuestas=cols.map((c,i)=>({pregunta:N035_PREGUNTAS_C1[i],respuesta:n035ScoreYN(row[c])?'SI':'NO'}));
   const sec1=[6,7,8,9,10,11].map(i=>n035ScoreYN(row[i]));
   const s1=sec1.reduce((a,b)=>a+b,0);
-  if(!sec1.some(v=>v)){return{empresa,depto,fecha,nombre,atencion:false,resultado:'No requiere atención clínica',s1,s2:0,s3:0,s4:0}}
+  if(!sec1.some(v=>v)){return{empresa,depto,fecha,nombre,atencion:false,resultado:'No requiere atención clínica',s1,s2:0,s3:0,s4:0,respuestas}}
   const sec2=[12,13].map(i=>n035ScoreYN(row[i]));
   const s2=sec2.reduce((a,b)=>a+b,0);
   const sec3=[14,15,16,17,18,19,20].map(i=>n035ScoreYN(row[i]));
@@ -27265,7 +27297,7 @@ function n035GradeI(row){
   const sec4=[21,22,23,24,25].map(i=>n035ScoreYN(row[i]));
   const s4=sec4.reduce((a,b)=>a+b,0);
   const atencion=s2>=1||s3>=3||s4>=2;
-  return{empresa,depto,fecha,nombre,atencion,resultado:atencion?'Requiere atención clínica':'No requiere atención clínica',s1,s2,s3,s4};
+  return{empresa,depto,fecha,nombre,atencion,resultado:atencion?'Requiere atención clínica':'No requiere atención clínica',s1,s2,s3,s4,respuestas};
 }
 
 // ── Cuestionario II ─────────────────────────────────────────────
@@ -27464,6 +27496,7 @@ function n035RenderI(rows,fname,yaCalificado){
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="n035ExportI()"><i class="fa fa-download"></i> Descargar Excel</button>
       <button class="btn btn-ghost" onclick="n035PrintAllReports()" id="n035-btn-print-all"><i class="fa fa-print"></i> Imprimir fichas</button>
+      <button class="btn btn-ghost" onclick="n035ImprimirTodosCuestionarios()"><i class="fa fa-print"></i> Imprimir cuestionarios</button>
       <button class="btn btn-ghost" style="color:var(--green)" onclick="n035GenerarCartasC1()"><i class="fa fa-file-lines"></i> Generar cartas</button>
       <button class="btn btn-ghost" style="color:var(--accent)" onclick="n035AbrirGuardarExamen(1)"><i class="fa fa-floppy-disk"></i> Guardar en empresa</button>
     </div>
@@ -27479,7 +27512,7 @@ function n035RenderI(rows,fname,yaCalificado){
     <td>${r.s3}${r.s3>=3&&r.s1?' <small style="color:var(--red)">▲</small>':''}</td>
     <td>${r.s4}${r.s4>=2&&r.s1?' <small style="color:var(--red)">▲</small>':''}</td>
     <td><span class="${r.atencion?'n035-risk-atencion':'n035-risk-nulo'}">${r.resultado}</span></td>
-    <td><button class="btn btn-ghost btn-sm" onclick="n035OpenReport(${i})">Ver ficha</button></td></tr>`;
+    <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="n035OpenReport(${i})">Ver ficha</button> <button class="btn btn-ghost btn-sm" onclick="n035VerCuestionario(${i})">Ver cuestionario</button></td></tr>`;
   });
   html+=`</tbody></table></div>`;
   document.getElementById('n035-result-c1').innerHTML=html;
@@ -27975,6 +28008,86 @@ async function n035PrintAllReports(){
   pw.document.close();
   pw.onload=()=>{pw.focus();pw.print();};
   btn.disabled=false;
+}
+
+// ── Cuestionario individual imprimible (Instrumento I tal cual se aplicó,
+// pregunta por pregunta) — distinto de "Ver ficha", que es el resumen/veredicto
+// por sección. Esto reconstruye el documento oficial que firma el trabajador. ──
+function n035BuildCuestionarioHtml(r){
+  const filas=(r.respuestas||[]).map((q,i)=>`
+    <tr style="${q.respuesta==='SI'?'background:#fdeaea':(i%2?'background:#fafafa':'')}">
+      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:34px;text-align:center">${i+1}</td>
+      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px">${_esc(q.pregunta)}</td>
+      <td style="padding:7px 10px;border:1px solid #ddd;font-size:12px;width:70px;text-align:center;font-weight:${q.respuesta==='SI'?'700':'400'};color:${q.respuesta==='SI'?'#cc2222':'#333'}">${q.respuesta==='SI'?'✔ SI':'NO'}</td>
+    </tr>`).join('');
+  return `
+  <div style="font-family:'DM Sans',Arial,sans-serif;color:#111;background:#fff;padding:4px 2px">
+    <div style="text-align:center;font-weight:800;font-size:14px;line-height:1.4;color:#1a3a5c">CUESTIONARIO PARA IDENTIFICAR A LOS TRABAJADORES QUE FUERON SUJETOS A<br>ACONTECIMIENTOS TRAUMÁTICOS SEVEROS (ATS) — NOM-035-STPS-2018</div>
+    <div style="text-align:center;font-size:11px;color:#2E6DA4;font-weight:600;margin:6px 0 10px">Instrumento I — Aplicación Individual</div>
+    <div style="border-top:2px solid #1a3a5c;margin-bottom:14px"></div>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:14px;border:1px solid #ccc">
+      <tr>
+        <td style="padding:8px 12px;border:1px solid #ccc;width:50%"><div style="font-size:9px;color:#888;text-transform:uppercase;margin-bottom:2px">Nombre completo</div><div style="font-size:12px">${_esc(r.nombre||'—')}</div></td>
+        <td style="padding:8px 12px;border:1px solid #ccc;width:50%"><div style="font-size:9px;color:#888;text-transform:uppercase;margin-bottom:2px">Empresa</div><div style="font-size:12px">${_esc(r.empresa||'—')}</div></td>
+      </tr>
+      <tr>
+        <td style="padding:8px 12px;border:1px solid #ccc"><div style="font-size:9px;color:#888;text-transform:uppercase;margin-bottom:2px">Departamento</div><div style="font-size:12px">${_esc(r.depto||'—')}</div></td>
+        <td style="padding:8px 12px;border:1px solid #ccc"><div style="font-size:9px;color:#888;text-transform:uppercase;margin-bottom:2px">Fecha de aplicación</div><div style="font-size:12px">${n035FmtDate(r.fecha)}</div></td>
+      </tr>
+    </table>
+    <div style="font-size:10.5px;color:#444;margin-bottom:10px;line-height:1.5"><strong>Instrucciones:</strong> Marque "Sí" si ha experimentado alguno de los siguientes acontecimientos en su trabajo actual o en trabajos anteriores, y "No" en caso contrario.</div>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase"></th>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase;text-align:left">Pregunta</th>
+        <th style="padding:7px 10px;border:1px solid #ddd;background:#1a3a5c;color:#fff;font-size:10px;text-transform:uppercase">Respuesta</th>
+      </tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;margin-top:46px">
+      <div style="width:42%;text-align:center"><div style="border-top:1px solid #333;padding-top:6px;font-size:11px">Firma del trabajador</div></div>
+      <div style="width:42%;text-align:center"><div style="border-top:1px solid #333;padding-top:6px;font-size:11px">Firma del responsable de RH</div></div>
+    </div>
+  </div>`;
+}
+function n035VerCuestionario(idx){
+  const r=window._n035Data1[idx];
+  if(!r)return;
+  if(!r.respuestas){showToast('Esta evaluación se guardó antes de que existiera el cuestionario individual — vuelve a importar el Excel para poder verlo','error');return;}
+  window._n035CuestIdx=idx;
+  document.getElementById('n035-modal-cuestionario-title').textContent=(r.nombre||'—')+' — '+r.empresa;
+  document.getElementById('n035-modal-cuestionario-body').innerHTML=n035BuildCuestionarioHtml(r);
+  openModal('n035-modal-cuestionario-detalle');
+}
+function n035ImprimirCuestionarioActual(){
+  const r=window._n035Data1[window._n035CuestIdx];
+  if(!r)return;
+  n035ImprimirCuestionarios([r]);
+}
+function n035ImprimirTodosCuestionarios(){
+  const data=window._n035Data1;
+  if(!data||!data.length){showToast('No hay datos cargados','error');return;}
+  const sinRespuestas=data.filter(r=>!r.respuestas);
+  if(sinRespuestas.length){showToast('Faltan respuestas individuales en '+sinRespuestas.length+' registro(s) guardado(s) antes de esta función — vuelve a importar el Excel','error');return;}
+  n035ImprimirCuestionarios(data);
+}
+function n035ImprimirCuestionarios(lista){
+  const pw=window.open('','_blank','width=900,height=700');
+  pw.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>NOM-035 — Cuestionario I individual</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:#fff}
+    .page{width:210mm;min-height:270mm;padding:14mm 16mm;page-break-after:always}
+    .page:last-child{page-break-after:auto}
+    @media print{.page{padding:10mm 14mm}}
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+  </head><body>`);
+  lista.forEach(r=>{ pw.document.write(`<div class="page">${n035BuildCuestionarioHtml(r)}</div>`); });
+  pw.document.write('</body></html>');
+  pw.document.close();
+  pw.onload=()=>{pw.focus();pw.print();};
 }
 
 function n035OpenLikertReport(cuest,idx){
@@ -28716,11 +28829,7 @@ function n035DescargarPlantilla(cuest){
   if(cuest===1){
     wsName='Cuestionario I';
     fname='NOM035_Plantilla_CuestionarioI.xlsx';
-    const secI_q   = ['¿Fue testigo de un accidente grave o muerte?','¿Sufrió un accidente grave de trabajo?','¿Fue víctima de un asalto, robo con violencia, secuestro o intento de homicidio?','¿Fue víctima o testigo de actos de violencia (como vandalismo, persecución o enfrentamientos)?','¿Fue víctima de violencia o acoso sexual?','¿Sufrió o fue testigo de otras situaciones traumáticas?'];
-    const secII_q  = ['¿Tiene recuerdos perturbadores, pesadillas o se siente como si reviviera el evento?','¿Se siente perturbado(a) cuando algo le recuerda el evento?'];
-    const secIII_q = ['¿Trata de no pensar en el evento?','¿Evita actividades, lugares, personas o situaciones que le recuerden el evento?','¿Ha perdido interés en actividades que antes disfrutaba?','¿Se siente alejado(a) de las demás personas?','¿Siente que su vida se ha acortado o no tiene futuro?','¿Ha tenido dificultades para dormir?','¿Se ha sentido irritable, con arranques de cólera?'];
-    const secIV_q  = ['¿Tiene dificultades para concentrarse?','¿Se sobresalta o alarma fácilmente?','¿Se siente muy alerta o "en guardia"?','¿Siente tensión o está muy nervioso(a)?','¿Ha tenido pensamientos de hacerse daño o de suicidio?'];
-    const allQ = [...secI_q, ...secII_q, ...secIII_q, ...secIV_q];
+    const allQ = N035_PREGUNTAS_C1;
 
     const r1 = [ null,
       {v:'DATOS GENERALES',t:'s',s:{...hdrStyle,fill:{fgColor:{rgb:'FF1A3A5C'},patternType:'solid'}}}, null, null, null,
